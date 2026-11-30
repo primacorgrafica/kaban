@@ -616,33 +616,26 @@ export default function PcpPage() {
       const parsedPrevisao = parseFlexiblePcpDate(rawPrevisao);
       const parsedEntregueEm = o.entregue_em ? parseFlexiblePcpDate(o.entregue_em) : null;
 
-      // Verifica se a O.S. pertence ao dia de HOJE:
-      // 1) Data de Entrega (entrega_data_limite) é HOJE, OU
-      // 2) Previsão Cliente (previsao_cliente / cache CSV) é HOJE, OU
-      // 3) Foi entregue HOJE (entregue_em)
-      const isDeliveryToday = Boolean(parsedEntrega && isSameDay(parsedEntrega.date, today));
-      const isPrevisaoToday = Boolean(parsedPrevisao && isSameDay(parsedPrevisao.date, today));
+      // Usa entrega_data_limite como fonte principal (igual à rota /entregas);
+      // só recorre a previsao_cliente se entrega_data_limite estiver vazia.
+      const effectiveDelivery = parsedEntrega || parsedPrevisao;
+      const isDeliveryToday = Boolean(effectiveDelivery && isSameDay(effectiveDelivery.date, today));
       const isDeliveredToday = Boolean(parsedEntregueEm && isSameDay(parsedEntregueEm.date, today));
 
-      if (!isDeliveryToday && !isPrevisaoToday && !isDeliveredToday) {
+      if (!isDeliveryToday && !isDeliveredToday) {
         return;
       }
 
       const bestDate =
         parsedEntregueEm?.date ||
-        parsedEntrega?.date ||
-        parsedPrevisao?.date ||
+        effectiveDelivery?.date ||
         today;
 
-      // Calcula a data efetiva para exibição: previsao_cliente tem prioridade sobre entrega_data_limite
-      const effectiveDisplayDate = parsedPrevisao?.date || parsedEntrega?.date || today;
-      let displayTime = format(effectiveDisplayDate, "dd/MM");
+      let displayTime = format(effectiveDelivery?.date || today, "dd/MM");
       if (isDeliveredToday && parsedEntregueEm) {
         displayTime = format(parsedEntregueEm.date, "HH:mm");
-      } else if (parsedEntrega?.hasExplicitTime) {
-        displayTime = format(parsedEntrega.date, "HH:mm");
-      } else if (parsedPrevisao?.hasExplicitTime) {
-        displayTime = format(parsedPrevisao.date, "HH:mm");
+      } else if (effectiveDelivery?.hasExplicitTime) {
+        displayTime = format(effectiveDelivery.date, "HH:mm");
       }
 
       entries.push({
