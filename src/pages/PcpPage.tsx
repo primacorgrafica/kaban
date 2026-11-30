@@ -634,12 +634,14 @@ export default function PcpPage() {
         parsedPrevisao?.date ||
         today;
 
-      let displayTime = format(today, "dd/MM");
+      // Calcula a data efetiva para exibição: previsao_cliente tem prioridade sobre entrega_data_limite
+      const effectiveDisplayDate = parsedPrevisao?.date || parsedEntrega?.date || today;
+      let displayTime = format(effectiveDisplayDate, "dd/MM");
       if (isDeliveredToday && parsedEntregueEm) {
         displayTime = format(parsedEntregueEm.date, "HH:mm");
-      } else if (isDeliveryToday && parsedEntrega?.hasExplicitTime) {
+      } else if (parsedEntrega?.hasExplicitTime) {
         displayTime = format(parsedEntrega.date, "HH:mm");
-      } else if (isPrevisaoToday && parsedPrevisao?.hasExplicitTime) {
+      } else if (parsedPrevisao?.hasExplicitTime) {
         displayTime = format(parsedPrevisao.date, "HH:mm");
       }
 
