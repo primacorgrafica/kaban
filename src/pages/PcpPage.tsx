@@ -18,6 +18,7 @@ import logoSidebar from "@/assets/logo-sidebar.png";
 import logoLight from "@/assets/logo.png";
 import { getEffectiveOsAnterior } from "@/lib/orderAnterior";
 import { getPosicaoFromCache } from "@/lib/csvPosicaoImporter";
+import { syncExpedicaoCsvFromSharePoint } from "@/lib/expedicaoCsvSync";
 import { cleanOsNumber } from "@/lib/orderRelationsService";
 import { MANUTENCAO_DEPARTMENT } from "@/types/production";
 
@@ -619,11 +620,11 @@ export default function PcpPage() {
       // 1) Data de Entrega (entrega_data_limite) é HOJE, OU
       // 2) Previsão Cliente (previsao_cliente / cache CSV) é HOJE, OU
       // 3) Foi entregue HOJE (entregue_em)
-      const isDeliveryToday = Boolean(parsedEntrega && isSameDay(parsedEntrega.date, today));
-      const isPrevisaoToday = Boolean(parsedPrevisao && isSameDay(parsedPrevisao.date, today));
+      const effectiveDelivery = parsedPrevisao || parsedEntrega;
+      const isDeliveryToday = Boolean(effectiveDelivery && isSameDay(effectiveDelivery.date, today));
       const isDeliveredToday = Boolean(parsedEntregueEm && isSameDay(parsedEntregueEm.date, today));
 
-      if (!isDeliveryToday && !isPrevisaoToday && !isDeliveredToday) {
+      if (!isDeliveryToday && !isDeliveredToday) {
         return;
       }
 
@@ -681,6 +682,14 @@ export default function PcpPage() {
 
   const fetchExpedicaoRef = useRef<() => Promise<void>>();
   fetchExpedicaoRef.current = fetchExpedicao;
+
+  useEffect(() => {
+    void syncExpedicaoCsvFromSharePoint(false).then((res) => {
+      if (res.success && res.updatedCount > 0) {
+        fetchExpedicaoRef.current?.();
+      }
+    });
+  }, []);
 
   const fetchSectorCounts = async () => {
     try {
