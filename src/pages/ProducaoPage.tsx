@@ -28,7 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { hasProductionPriority } from "@/lib/productionPriority";
 import { isSpecialSupplyActive } from "@/lib/processos";
 
-const NON_PRODUCTION_SECTORS = ["faturamento", "compras", "manutencao"];
+const NON_PRODUCTION_SECTORS = ["faturamento", "compras", "manutencao", "desenvolvimento", "pre_impressao"];
 
 export function isOrderBlocked(order: Order): boolean {
   return Boolean(
@@ -106,17 +106,14 @@ export default function ProducaoPage() {
     return orders.filter((o) => {
       if (o.arquivado) return false;
 
+      // Exige que a O.S. já tenha entrado em algum setor produtivo (setor !== null)
+      if (!o.setor) return false;
+
       // Exclui setores não produtivos
-      if (o.setor && NON_PRODUCTION_SECTORS.includes(o.setor)) return false;
+      if (NON_PRODUCTION_SECTORS.includes(o.setor)) return false;
 
-      // Condição estrita de entrada na produção:
-      // Se tem setor definido, o status no setor precisa ser 'entrada' (ou vazio default)
-      if (o.setor) {
-        return o.setor_status === "entrada" || !o.setor_status;
-      }
-
-      // Se não tem setor definido ainda, mas foi marcado como entrada no fluxo de produção
-      return o.setor_status === "entrada";
+      // Condição estrita de entrada na produção: status no setor precisa ser 'entrada' (ou vazio default)
+      return o.setor_status === "entrada" || !o.setor_status;
     });
   }, [orders]);
 
