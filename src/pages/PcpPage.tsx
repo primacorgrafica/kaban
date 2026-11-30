@@ -686,8 +686,14 @@ export default function PcpPage() {
   fetchExpedicaoRef.current = fetchExpedicao;
 
   useEffect(() => {
+    // Força re-leitura do CSV ao abrir o Painel limpando o cache de modificação.
+    // Isso garante que o arquivo mais recente do SharePoint seja sempre lido
+    // sem depender de mudança de lastModifiedDateTime.
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("kaban_expedicao_csv_last_modified_v2");
+    }
     void syncExpedicaoCsvFromSharePoint(false).then((res) => {
-      if (res.success && res.updatedCount > 0) {
+      if (res.success && (res.updatedCount > 0 || res.totalRows > 0)) {
         fetchExpedicaoRef.current?.();
       }
     });
