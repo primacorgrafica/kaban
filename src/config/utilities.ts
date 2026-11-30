@@ -23,7 +23,7 @@ export const UTILITIES_CONFIG: UtilitySubMenu[] = [
     links: [
       {
         id: "primaflow-3d",
-        label: "Primaflow 3D",
+        label: "PRIMAFLOW 3D",
         url: "https://primacor3d.vercel.app/",
         badge: "3D",
       },
