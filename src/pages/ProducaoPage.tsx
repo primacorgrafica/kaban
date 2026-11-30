@@ -51,7 +51,7 @@ export function hasSpecialSupply(order: Order): boolean {
 
 export default function ProducaoPage() {
   const perms = usePermissions();
-  const { user, isAdmin } = useAuth();
+  const { user, authReady, isAdmin } = useAuth();
   const {
     orders,
     archivedOrders,

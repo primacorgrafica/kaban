@@ -1122,8 +1122,8 @@ export function useOrders() {
     } else {
       setOrders(prev => prev.map(o => o.id === orderId ? { ...o, ...payload } : o));
       toast.success("OS. enviada para produção!");
-      if (originalOrder) {
-        void ensureProductionOrderDelivery(originalOrder, user?.id);
+      if (order) {
+        void ensureProductionOrderDelivery(order, user?.id);
       }
     }
   }, [user, orders]);
