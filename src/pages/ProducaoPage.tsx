@@ -7,7 +7,7 @@ import { ProductionTable } from "@/components/ProductionTable";
 import { OrderDetailDialog } from "@/components/OrderDetailDialog";
 import { ProducaoBlockageDialog } from "@/components/producao/ProducaoBlockageDialog";
 import { ProducaoSendDeptDialog } from "@/components/producao/ProducaoSendDeptDialog";
-import { ProducaoCsvImportDialog } from "@/components/producao/ProducaoCsvImportDialog";
+import { syncExpedicaoCsvFromSharePoint } from "@/lib/expedicaoCsvSync";
 import { Order } from "@/types/order";
 import {
   Factory,
@@ -94,7 +94,12 @@ export default function ProducaoPage() {
   const [sendDeptOrder, setSendDeptOrder] = useState<Order | null>(null);
   const [sendDeptDialogOpen, setSendDeptDialogOpen] = useState(false);
 
-  const [csvImportOpen, setCsvImportOpen] = useState(false);
+  const [isSyncingCsv, setIsSyncingCsv] = useState(false);
+
+  useEffect(() => {
+    if (!authReady || !user) return;
+    void syncExpedicaoCsvFromSharePoint(false);
+  }, [authReady, user]);
 
   // Filtra estritamente ordens de PRODUÇÃO que estão em status ENTRADA
   const producaoEntradaOrders = useMemo(() => {
@@ -506,14 +511,6 @@ export default function ProducaoPage() {
           onSendBackToPrePress={sendBackToPrePress}
           onSendToInspecao={sendToInspecao}
           onSendToExpedicao={sendToExpedicao}
-        />
-
-        {/* Modal de Importação de Posição via CSV do Excel */}
-        <ProducaoCsvImportDialog
-          open={csvImportOpen}
-          onOpenChange={setCsvImportOpen}
-          orders={orders}
-          onBatchUpdateOrders={batchUpdateOrders}
         />
       </div>
     </Layout>
