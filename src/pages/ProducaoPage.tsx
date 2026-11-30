@@ -308,18 +308,6 @@ export default function ProducaoPage() {
                 </div>
               )}
             </div>
-
-            {/* Botão de Importação de CSV do Excel */}
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setCsvImportOpen(true)}
-              className="h-8 px-3 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs flex items-center gap-1.5 cursor-pointer font-mono-tech transition-all hover:scale-[1.02] active:scale-95"
-              title="Importar arquivo CSV do Excel para atualizar Posição e Previsão das O.S."
-            >
-              <FileSpreadsheet className="h-4 w-4" />
-              <span>Importar CSV</span>
-            </Button>
           </div>
         </div>
 
