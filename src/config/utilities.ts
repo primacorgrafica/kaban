@@ -22,10 +22,10 @@ export const UTILITIES_CONFIG: UtilitySubMenu[] = [
     title: "", // Exibe direto os botões
     links: [
       {
-        id: "packaging-cad-pro",
-        label: "PACKAGING CAD PRO",
-        url: "https://primacorembalagens.vercel.app/",
-        badge: "CAD",
+        id: "primaflow-3d",
+        label: "Primaflow 3D",
+        url: "https://primacor3d.vercel.app/",
+        badge: "3D",
       },
       {
         id: "estamparia",
