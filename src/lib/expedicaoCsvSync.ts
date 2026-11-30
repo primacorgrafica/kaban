@@ -354,12 +354,13 @@ export async function syncExpedicaoCsvFromSharePoint(
           extraUpdates.previsao_cliente = prevStr;
         }
 
-        // Atualiza entrega_data_limite se estiver vazia OU se a previsão no CSV mudou
-        if (
-          isoDate &&
-          (!matchedOrder.entrega_data_limite ||
-            (prevStr && prevStr !== (matchedOrder.previsao_cliente || "")))
-        ) {
+        // Atualiza entrega_data_limite se estiver vazia OU se a data no CSV for diferente da atual
+        const currentIsoDay = matchedOrder.entrega_data_limite
+          ? String(matchedOrder.entrega_data_limite).slice(0, 10)
+          : "";
+        const newIsoDay = isoDate ? isoDate.slice(0, 10) : "";
+
+        if (isoDate && (!matchedOrder.entrega_data_limite || currentIsoDay !== newIsoDay)) {
           deliveryUpdates.entrega_data_limite = isoDate;
         }
 
