@@ -289,10 +289,15 @@ export async function syncExpedicaoCsvFromSharePoint(
       };
     }
 
-    // Agrupa TODAS as linhas do Supabase por número de OS limpo (evita atualizar apenas cópia de faturamento)
+    // Agrupa TODAS as linhas do Supabase por número de OS limpo (sem zeros à esquerda)
+    const normalizeOsKey = (val?: string | null) => {
+      const c = cleanOsNumber(val);
+      return c ? (c.replace(/^0+/, "") || c) : "";
+    };
+
     const ordersByCleanOs = new Map<string, any[]>();
     for (const o of activeOrders) {
-      const clean = cleanOsNumber(o.titulo);
+      const clean = normalizeOsKey(o.titulo);
       if (!clean) continue;
       const list = ordersByCleanOs.get(clean) || [];
       list.push(o);
@@ -318,7 +323,7 @@ export async function syncExpedicaoCsvFromSharePoint(
     for (let i = 1; i < lines.length; i++) {
       const cols = parseCsvLine(lines[i], sep);
       const rawOs = cols[idxOs] || "";
-      const cleanOs = cleanOsNumber(rawOs);
+      const cleanOs = normalizeOsKey(rawOs);
       if (!cleanOs) continue;
 
       const matchedList = ordersByCleanOs.get(cleanOs);
