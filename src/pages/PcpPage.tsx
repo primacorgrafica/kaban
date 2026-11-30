@@ -620,11 +620,11 @@ export default function PcpPage() {
       // 1) Data de Entrega (entrega_data_limite) é HOJE, OU
       // 2) Previsão Cliente (previsao_cliente / cache CSV) é HOJE, OU
       // 3) Foi entregue HOJE (entregue_em)
-      const effectiveDelivery = parsedPrevisao || parsedEntrega;
-      const isDeliveryToday = Boolean(effectiveDelivery && isSameDay(effectiveDelivery.date, today));
+      const isDeliveryToday = Boolean(parsedEntrega && isSameDay(parsedEntrega.date, today));
+      const isPrevisaoToday = Boolean(parsedPrevisao && isSameDay(parsedPrevisao.date, today));
       const isDeliveredToday = Boolean(parsedEntregueEm && isSameDay(parsedEntregueEm.date, today));
 
-      if (!isDeliveryToday && !isDeliveredToday) {
+      if (!isDeliveryToday && !isPrevisaoToday && !isDeliveredToday) {
         return;
       }
 
