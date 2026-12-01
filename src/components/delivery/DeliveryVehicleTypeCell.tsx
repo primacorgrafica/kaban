@@ -1,4 +1,4 @@
-import { Bike, Car, Lock } from "lucide-react";
+import { Bike, Car, PackageCheck } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,8 +29,15 @@ export function DeliveryVehicleTypeCell({
       ? canManage
       : Boolean(permissions.canManageExpedicao || permissions.isAdmin);
 
-  const currentType: "carro" | "moto" =
-    tipo === "carro" ? "carro" : "moto";
+  const normalized = (tipo || "").toLowerCase();
+  const currentType: "carro" | "moto" | "retira" | null =
+    normalized === "carro"
+      ? "carro"
+      : normalized === "moto"
+      ? "moto"
+      : normalized === "retira"
+      ? "retira"
+      : null;
 
   const handleSelect = async (newType: "carro" | "moto") => {
     if (!allowedToEdit) {
@@ -49,6 +56,9 @@ export function DeliveryVehicleTypeCell({
 
   // Se não tiver permissão para editar, renderiza como indicador fixo e protegido
   if (!allowedToEdit) {
+    if (!currentType) {
+      return <span className="text-muted-foreground">—</span>;
+    }
     return (
       <span
         className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-border/60 bg-muted/40 text-xs font-medium opacity-80 cursor-not-allowed"
@@ -58,6 +68,11 @@ export function DeliveryVehicleTypeCell({
           <>
             <Car className="h-3.5 w-3.5 text-blue-400" />
             <span className="text-foreground">Carro</span>
+          </>
+        ) : currentType === "retira" ? (
+          <>
+            <PackageCheck className="h-3.5 w-3.5 text-amber-400" />
+            <span className="text-foreground">Retira</span>
           </>
         ) : (
           <>
@@ -75,18 +90,27 @@ export function DeliveryVehicleTypeCell({
         <button
           type="button"
           className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-border bg-card hover:bg-muted text-xs font-medium cursor-pointer transition-colors"
-          title={`Tipo de veículo: ${currentType === "carro" ? "Carro" : "Moto"}. Clique para alterar.`}
+          title={`Tipo de transporte: ${
+            currentType === "carro" ? "Carro" : currentType === "retira" ? "Retira" : currentType === "moto" ? "Moto" : "Não definido"
+          }. Clique para alterar.`}
         >
           {currentType === "carro" ? (
             <>
               <Car className="h-3.5 w-3.5 text-blue-400" />
               <span className="text-foreground">Carro</span>
             </>
-          ) : (
+          ) : currentType === "retira" ? (
+            <>
+              <PackageCheck className="h-3.5 w-3.5 text-amber-400" />
+              <span className="text-foreground">Retira</span>
+            </>
+          ) : currentType === "moto" ? (
             <>
               <Bike className="h-3.5 w-3.5 text-emerald-400" />
               <span className="text-foreground">Moto</span>
             </>
+          ) : (
+            <span className="text-muted-foreground">—</span>
           )}
         </button>
       </DropdownMenuTrigger>

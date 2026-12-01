@@ -1288,11 +1288,20 @@ export default function EntregasPage() {
                             />
                           </TableCell>
 
-                          {/* 11. Tipo (Carro ou Moto) */}
+                          {/* 11. Tipo (Carro, Moto ou Retira — em branco se não preenchido) */}
                           <TableCell className="whitespace-nowrap text-xs">
                             <DeliveryVehicleTypeCell
                               orderId={order.id}
-                              tipo={order.tipo_veiculo_entrega}
+                              tipo={
+                                order.tipo_veiculo_entrega ||
+                                (order.tipo_entrega?.toLowerCase().includes("retira")
+                                  ? "retira"
+                                  : order.tipo_entrega?.toLowerCase().includes("carro")
+                                  ? "carro"
+                                  : order.tipo_entrega?.toLowerCase().includes("moto")
+                                  ? "moto"
+                                  : null)
+                              }
                               onTypeUpdated={(newType) => {
                                 const idSet = new Set(stop.allOrderIds);
                                 setAllOrders((prev) =>
