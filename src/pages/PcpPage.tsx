@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import logoSidebar from "@/assets/logo-sidebar.png";
 import logoLight from "@/assets/logo.png";
+import mascoteImg from "@/assets/mascote.jpg";
 import { getEffectiveOsAnterior } from "@/lib/orderAnterior";
 import { getPosicaoFromCache } from "@/lib/csvPosicaoImporter";
 import { syncExpedicaoCsvFromSharePoint } from "@/lib/expedicaoCsvSync";
@@ -979,6 +980,11 @@ export default function PcpPage() {
               <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground dark:text-white uppercase whitespace-nowrap">
                 PAINEL
               </h1>
+              <img
+                src={mascoteImg}
+                alt="Mascote Primacor"
+                className="h-10 sm:h-12 w-auto object-contain rounded-xl shrink-0 ml-1"
+              />
             </div>
           </div>
         </div>
