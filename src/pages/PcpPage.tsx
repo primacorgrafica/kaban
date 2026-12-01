@@ -983,7 +983,7 @@ export default function PcpPage() {
               <img
                 src={mascoteImg}
                 alt="Mascote Primacor"
-                className="h-10 sm:h-12 w-auto object-contain rounded-xl shrink-0 ml-1"
+                className="h-14 sm:h-16 w-auto object-contain shrink-0 ml-2 -mb-3 sm:-mb-4 self-end mix-blend-lighten"
               />
             </div>
           </div>
