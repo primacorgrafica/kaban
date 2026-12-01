@@ -988,7 +988,7 @@ export default function EntregasPage() {
                       />
                     </TableHead>
                     <TableHead className="whitespace-nowrap w-[44px]">Flags</TableHead>
-                    <TableHead className="whitespace-nowrap w-[64px]">OS</TableHead>
+                    <TableHead className="whitespace-nowrap w-[105px]">OS</TableHead>
                     <TableHead className="whitespace-nowrap w-[110px]">Cliente</TableHead>
                     <TableHead className="whitespace-nowrap w-[125px]">Descrição</TableHead>
                     <TableHead className="whitespace-nowrap w-[120px] bg-blue-100 dark:bg-blue-900/30">
