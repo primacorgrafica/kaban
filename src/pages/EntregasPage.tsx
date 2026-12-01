@@ -1292,17 +1292,15 @@ export default function EntregasPage() {
                           <TableCell className="whitespace-nowrap text-xs">
                             <DeliveryVehicleTypeCell
                               orderId={order.id}
-                              tipo={
-                                order.tipo_entrega?.toLowerCase().includes("retira")
-                                  ? "retira"
-                                  : order.tipo_entrega?.toLowerCase().includes("carro")
-                                  ? "carro"
-                                  : order.tipo_entrega?.toLowerCase().includes("moto")
-                                  ? "moto"
-                                  : order.tipo_veiculo_entrega === "carro"
-                                  ? "carro"
-                                  : null
-                              }
+                              tipo={(() => {
+                                const te = Array.isArray(order.tipo_entrega)
+                                  ? order.tipo_entrega.join(" ").toLowerCase()
+                                  : String(order.tipo_entrega || "").toLowerCase();
+                                if (te.includes("retira")) return "retira";
+                                if (te.includes("carro")) return "carro";
+                                if (te.includes("moto")) return "moto";
+                                return order.tipo_veiculo_entrega === "carro" ? "carro" : null;
+                              })()}
                               onTypeUpdated={(newType) => {
                                 const idSet = new Set(stop.allOrderIds);
                                 setAllOrders((prev) =>
