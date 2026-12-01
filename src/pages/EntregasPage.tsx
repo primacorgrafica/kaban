@@ -115,6 +115,7 @@ export default function EntregasPage() {
   const [filterVendedor, setFilterVendedor] = useState<string>("ALL");
   const [filterStatusEntrega, setFilterStatusEntrega] = useState<string>("ALL");
   const [filterDateFrom, setFilterDateFrom] = useState<string>("");
+  const [filterQuickDate, setFilterQuickDate] = useState<string>("ALL");
   const [filterDateTo, setFilterDateTo] = useState<string>("");
   const [prioridadesPrimeiro, setPrioridadesPrimeiro] = useState(false);
 
@@ -342,6 +343,22 @@ export default function EntregasPage() {
       });
     }
 
+    // 1.5 Filtro rápido por Data de Entrega
+    if (filterQuickDate !== "ALL") {
+      const today = startOfDay(new Date());
+      const tomorrow = new Date(today);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      list = list.filter((o) => {
+        if (filterQuickDate === "NO_DATE") return !o.entrega_data_limite;
+        if (!o.entrega_data_limite) return false;
+        const oDate = startOfDay(parseISO(o.entrega_data_limite));
+        if (filterQuickDate === "TODAY") return oDate.getTime() === today.getTime();
+        if (filterQuickDate === "TOMORROW") return oDate.getTime() === tomorrow.getTime();
+        if (filterQuickDate === "OVERDUE") return oDate < today && o.status_entrega !== "entregue";
+        return true;
+      });
+    }
+
     // 2. Filtro Data De / Até sobre entrega_data_limite
     if (filterDateFrom) {
       const fromDate = startOfDay(parseISO(filterDateFrom));
@@ -424,6 +441,7 @@ export default function EntregasPage() {
     allOrders,
     selectedDates,
     filterDateFrom,
+    filterQuickDate,
     filterDateTo,
     filterVendedor,
     filterStatusEntrega,
@@ -611,6 +629,7 @@ export default function EntregasPage() {
     filterVendedor !== "ALL" ||
     filterStatusEntrega !== "ALL" ||
     Boolean(filterDateFrom) ||
+    filterQuickDate !== "ALL" ||
     Boolean(filterDateTo) ||
     selectedDates.size > 0 ||
     prioridadesPrimeiro;
@@ -619,6 +638,7 @@ export default function EntregasPage() {
     setFilterVendedor("ALL");
     setFilterStatusEntrega("ALL");
     setFilterDateFrom("");
+    setFilterQuickDate("ALL");
     setFilterDateTo("");
     setSelectedDates(new Set());
     setPrioridadesPrimeiro(false);
@@ -802,6 +822,20 @@ export default function EntregasPage() {
                     {DELIVERY_STATUS_CONFIG[st].label}
                   </SelectItem>
                 ))}
+              </SelectContent>
+            </Select>
+
+            {/* 2.5 Filtro rápido por Data de Entrega */}
+            <Select value={filterQuickDate} onValueChange={setFilterQuickDate}>
+              <SelectTrigger className="h-8 text-xs w-[155px]">
+                <SelectValue placeholder="Data de Entrega" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL" className="text-xs">Todas as Datas</SelectItem>
+                <SelectItem value="TODAY" className="text-xs">Entrega Hoje</SelectItem>
+                <SelectItem value="TOMORROW" className="text-xs">Entrega Amanhã</SelectItem>
+                <SelectItem value="OVERDUE" className="text-xs">Atrasadas</SelectItem>
+                <SelectItem value="NO_DATE" className="text-xs">Sem Data</SelectItem>
               </SelectContent>
             </Select>
 
