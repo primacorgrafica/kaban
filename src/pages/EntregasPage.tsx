@@ -1132,13 +1132,15 @@ export default function EntregasPage() {
                           {/* 2. OS */}
                           <TableCell
                             className={cn(
-                              "font-bold whitespace-nowrap text-xs",
+                              "font-bold whitespace-nowrap text-xs overflow-hidden",
                               !order.entrega_data_limite && ["digital", "ctp", "offset"].includes(order.setor || "") && "text-yellow-600",
                               !order.entrega_data_limite && ["acabamento", "terceiros", "expedicao"].includes(order.setor || "") && "text-red-600"
                             )}
                           >
-                            <div className="flex flex-col">
-                              <span className="font-mono">{stop.displayTitle}</span>
+                            <div className="flex flex-col min-w-0">
+                              <span className="font-mono truncate block w-full" title={stop.displayTitle}>
+                                {stop.displayTitle}
+                              </span>
                               {stop.isMerged && (
                                 <Badge className="bg-primary/20 text-primary border-primary/40 text-[9px] px-1 py-0 font-bold gap-1 mt-0.5 w-fit">
                                   <Layers className="h-2.5 w-2.5" />
