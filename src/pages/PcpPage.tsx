@@ -16,7 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import logoSidebar from "@/assets/logo-sidebar.png";
 import logoLight from "@/assets/logo.png";
-import mascoteImg from "@/assets/mascote.jpg";
+import mascoteImg from "@/assets/mascote.png";
 import { getEffectiveOsAnterior } from "@/lib/orderAnterior";
 import { getPosicaoFromCache } from "@/lib/csvPosicaoImporter";
 import { syncExpedicaoCsvFromSharePoint } from "@/lib/expedicaoCsvSync";
@@ -983,7 +983,7 @@ export default function PcpPage() {
               <img
                 src={mascoteImg}
                 alt="Mascote Primacor"
-                className="h-14 sm:h-16 w-auto object-contain shrink-0 ml-2 -mb-3 sm:-mb-4 self-end mix-blend-lighten"
+                className="h-16 sm:h-20 w-auto object-contain shrink-0 ml-2 -mb-3 sm:-mb-4 self-end"
               />
             </div>
           </div>
