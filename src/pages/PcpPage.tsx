@@ -942,7 +942,7 @@ export default function PcpPage() {
 
   // Conteúdo principal
   const mainContent = (
-    <div className={`flex flex-col h-full font-pcp ${isTvMode ? "bg-[#050811] text-slate-100 p-3 sm:p-4 select-none" : "space-y-3 text-foreground"}`}>
+    <div className={`flex flex-col h-auto min-h-full lg:h-full font-pcp ${isTvMode ? "bg-[#050811] text-slate-100 p-3 sm:p-4 select-none" : "space-y-3 text-foreground"}`}>
       {/* BARRA SUPERIOR: CABEÇALHO COM LOGO & RELÓGIO */}
       <div className="flex flex-col xl:flex-row items-center justify-between gap-2.5 sm:gap-3 p-2.5 sm:p-4 rounded-2xl glass-bento shrink-0">
         {/* Identificação: Logo Primacor à esquerda antes do título PAINEL */}
@@ -1171,11 +1171,7 @@ export default function PcpPage() {
       </div>
 
       {/* TRÊS COLUNAS PRINCIPAIS: OS EMITIDAS | OS LIBERADAS | O.S EXPEDIÇÃO */}
-      <div className={`gap-2 sm:gap-2.5 flex-1 min-h-0 ${
-        mobileTab === "todas"
-          ? "flex flex-col lg:grid lg:grid-cols-3 overflow-y-auto lg:overflow-hidden"
-          : "grid grid-cols-1 lg:grid-cols-3 overflow-hidden"
-      }`}>
+      <div className="gap-2 sm:gap-2.5 lg:flex-1 lg:min-h-0 flex flex-col lg:grid lg:grid-cols-3 lg:overflow-hidden pb-6 lg:pb-0">
         {/* ========================================================= */}
         {/* COLUNA 1: OS EMITIDAS                                     */}
         {/* ========================================================= */}
@@ -1299,7 +1295,7 @@ export default function PcpPage() {
               </span>
             </div>
 
-            <div ref={listRefLeft} className="flex-1 overflow-y-auto overflow-x-hidden scroll-smooth">
+            <div ref={listRefLeft} className="max-lg:min-h-[260px] max-lg:max-h-[420px] flex-1 overflow-y-auto overflow-x-hidden scroll-smooth">
               <table className="w-full text-left text-[11px] table-fixed select-none">
                 <colgroup>
                   <col className="w-[16%]" />
@@ -1508,7 +1504,7 @@ export default function PcpPage() {
               </span>
             </div>
 
-            <div ref={listRefRight} className="flex-1 overflow-y-auto overflow-x-hidden scroll-smooth">
+            <div ref={listRefRight} className="max-lg:min-h-[260px] max-lg:max-h-[420px] flex-1 overflow-y-auto overflow-x-hidden scroll-smooth">
               <table className="w-full text-left text-[11px] table-fixed select-none">
                 <colgroup>
                   <col className="w-[16%]" />
@@ -1621,7 +1617,7 @@ export default function PcpPage() {
               </span>
             </div>
 
-            <div ref={listRefThird} className="flex-1 overflow-y-auto overflow-x-hidden scroll-smooth">
+            <div ref={listRefThird} className="max-lg:min-h-[260px] max-lg:max-h-[420px] flex-1 overflow-y-auto overflow-x-hidden scroll-smooth">
               <table className="w-full text-left text-[11px] table-fixed select-none">
                 <colgroup>
                   <col className="w-[16%]" />
