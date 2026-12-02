@@ -21,7 +21,6 @@ import { getEffectiveOsAnterior } from "@/lib/orderAnterior";
 import { getPosicaoFromCache } from "@/lib/csvPosicaoImporter";
 import { syncExpedicaoCsvFromSharePoint } from "@/lib/expedicaoCsvSync";
 import { cleanOsNumber, getEffectiveRelatedOrders } from "@/lib/orderRelationsService";
-import { MANUTENCAO_DEPARTMENT } from "@/types/production";
 
 interface LiberadaEntry {
   order_id: string;
@@ -310,10 +309,6 @@ export default function PcpPage() {
     expedicao: 0,
     loading: true,
   });
-
-  const [urgentMaintenance, setUrgentMaintenance] = useState<
-    Array<{ id: string; equipamento: string; coluna: string }>
-  >([]);
 
   // TV Mode States
   const [isTvMode, setIsTvMode] = useState(() => {
@@ -720,34 +715,12 @@ export default function PcpPage() {
   const fetchSectorCountsRef = useRef<() => Promise<void>>();
   fetchSectorCountsRef.current = fetchSectorCounts;
 
-  const fetchUrgentMaintenance = async () => {
-    const { data } = await (supabase.from("orders") as any)
-      .select("id, titulo, cliente, setor_status, equipamento_manut")
-      .eq("setor", "manutencao")
-      .eq("urgente", true)
-      .eq("arquivado", false)
-      .neq("setor_status", "saida");
-
-    if (data) {
-      const mapped = (data as any[]).map((o) => {
-        const statusCfg = MANUTENCAO_DEPARTMENT.statuses.find((s) => s.id === o.setor_status);
-        return {
-          id: o.id,
-          equipamento: (o.equipamento_manut || o.titulo || o.cliente || "Equipamento").trim(),
-          coluna: statusCfg?.label || o.setor_status || "Entrada",
-        };
-      });
-      setUrgentMaintenance(mapped);
-    }
-  };
-
   useEffect(() => {
     if (!authReady || !user) return;
     fetchLiberadas();
     fetchEmitidas();
     fetchExpedicao();
     fetchSectorCounts();
-    fetchUrgentMaintenance();
 
     const unsubInc = subscribeOrdersIncremental((payload) => {
       if (!payload) return;
@@ -821,7 +794,6 @@ export default function PcpPage() {
         fetchEmitidas();
         fetchExpedicaoRef.current?.();
         fetchSectorCountsRef.current?.();
-        fetchUrgentMaintenance();
       } else if (payload.eventType === "DELETE") {
         fetchLiberadasRef.current?.();
         fetchEmitidas();
@@ -837,7 +809,6 @@ export default function PcpPage() {
         fetchEmitidas();
         fetchExpedicaoRef.current?.();
         fetchSectorCountsRef.current?.();
-        fetchUrgentMaintenance();
       }, 400);
     };
 
@@ -1139,36 +1110,6 @@ export default function PcpPage() {
               <span className="hidden sm:inline">{isTvMode ? "Sair TV" : "Modo TV"}</span>
             </Button>
           </div>
-        </div>
-      </div>
-
-      {/* RADAR PCP (abaixo do topo) */}
-      <div className="p-2 rounded-xl glass-bento flex items-center justify-between gap-3 overflow-hidden shrink-0 text-xs">
-        <div className={`flex items-center gap-2 font-bold uppercase tracking-wider shrink-0 px-2.5 py-0.5 rounded-lg border text-[10px] ${
-          urgentMaintenance.length > 0
-            ? "bg-rose-500/20 text-rose-400 border-rose-500/40"
-            : "bg-muted/60 dark:bg-[#253745]/60 text-[#CCD0CF] border-border/80 dark:border-[#4A5C6A]/40"
-        }`}>
-          <span className={`w-2 h-2 rounded-full animate-ping ${urgentMaintenance.length > 0 ? "bg-rose-500" : "bg-[#CCD0CF]"}`} />
-          RADAR PCP
-        </div>
-
-        <div className="flex-1 overflow-hidden whitespace-nowrap text-foreground dark:text-slate-300 text-[11px]">
-          {urgentMaintenance.length > 0 ? (
-            <span className="inline-block animate-marquee font-bold text-white dark:text-white">
-              {urgentMaintenance
-                .map((m) => `🚨 MANUTENÇÃO URGENTE: ${m.equipamento.toUpperCase()} • ${m.coluna.toUpperCase()}`)
-                .join("   |   ")}
-            </span>
-          ) : (
-            <span className="text-muted-foreground dark:text-slate-400 italic">
-              Nenhuma manutenção urgente no momento.
-            </span>
-          )}
-        </div>
-
-        <div className="hidden sm:flex items-center gap-3 text-muted-foreground dark:text-slate-500 text-[10px] shrink-0 font-medium">
-          <span>Pressione <strong>F11</strong> para Tela Cheia</span>
         </div>
       </div>
 
