@@ -10,7 +10,7 @@ import { subscribeOrders, subscribeOrdersIncremental } from "@/lib/realtimeManag
 import {
   Tv, Maximize2, Minimize2, Volume2, VolumeX, Clock,
   CheckCircle2, Layers, RefreshCw,
-  AlertTriangle, Zap, Monitor, Factory, Truck
+  AlertTriangle, Zap, Monitor, Factory, Truck, Link2
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ import mascoteImg from "@/assets/mascote.png";
 import { getEffectiveOsAnterior } from "@/lib/orderAnterior";
 import { getPosicaoFromCache } from "@/lib/csvPosicaoImporter";
 import { syncExpedicaoCsvFromSharePoint } from "@/lib/expedicaoCsvSync";
-import { cleanOsNumber } from "@/lib/orderRelationsService";
+import { cleanOsNumber, getEffectiveRelatedOrders } from "@/lib/orderRelationsService";
 import { MANUTENCAO_DEPARTMENT } from "@/types/production";
 
 interface LiberadaEntry {
@@ -32,6 +32,7 @@ interface LiberadaEntry {
   chegou_em: string;
   urgente?: boolean;
   os_anterior?: string | null;
+  related_orders_count?: number;
 }
 
 interface EmitidaEntry {
@@ -43,6 +44,7 @@ interface EmitidaEntry {
   created_at: string;
   urgente?: boolean;
   os_anterior?: string | null;
+  related_orders_count?: number;
 }
 
 interface ExpedicaoEntry {
@@ -430,6 +432,7 @@ export default function PcpPage() {
         vendedor: o.vendedor,
         urgente: isUrg,
         os_anterior: getEffectiveOsAnterior(o) || null,
+        related_orders_count: getEffectiveRelatedOrders(o).length,
       });
       stateMap.set(o.id, o);
     });
@@ -528,6 +531,7 @@ export default function PcpPage() {
       created_at: o.created_at,
       urgente: !!(o.urgente || o.urgente_impressao || o.urgente_acabamento || o.urgente_expedicao),
       os_anterior: getEffectiveOsAnterior(o) || null,
+      related_orders_count: getEffectiveRelatedOrders(o).length,
     }));
 
     const byId = new Map<string, EmitidaEntry>();
@@ -649,6 +653,7 @@ export default function PcpPage() {
         display_time: displayTime,
         urgente: isUrg,
         os_anterior: getEffectiveOsAnterior(o) || null,
+        related_orders_count: getEffectiveRelatedOrders(o).length,
         status_entrega: isDelivered ? "entregue" : (o.status_entrega || null),
         entregue_para: o.entregue_para || null,
         setor_status: o.setor_status || null,
@@ -1296,6 +1301,15 @@ export default function PcpPage() {
                                 REP
                               </span>
                             )}
+                            {!!e.related_orders_count && e.related_orders_count > 0 && (
+                              <span
+                                className="shrink-0 px-1 py-0.2 rounded text-[8px] bg-amber-500/20 text-amber-600 dark:text-amber-300 border border-amber-500/40 font-mono font-bold tracking-tight inline-flex items-center gap-0.5"
+                                title={`${e.related_orders_count} O.S. vinculada(s)`}
+                              >
+                                <Link2 className="h-2.5 w-2.5" />
+                                {e.related_orders_count}
+                              </span>
+                            )}
                             {e.urgente && (
                               <span className="shrink-0 text-[8.5px] text-rose-500 font-extrabold" title="Urgente">
                                 🚨
@@ -1383,6 +1397,15 @@ export default function PcpPage() {
                                 title={`Repetição da O.S. Anterior: #${e.os_anterior}`}
                               >
                                 REP
+                              </span>
+                            )}
+                            {!!e.related_orders_count && e.related_orders_count > 0 && (
+                              <span
+                                className="shrink-0 px-1 py-0.2 rounded text-[8px] bg-amber-500/20 text-amber-600 dark:text-amber-300 border border-amber-500/40 font-mono font-bold tracking-tight inline-flex items-center gap-0.5"
+                                title={`${e.related_orders_count} O.S. vinculada(s)`}
+                              >
+                                <Link2 className="h-2.5 w-2.5" />
+                                {e.related_orders_count}
                               </span>
                             )}
                             {e.urgente && (
@@ -1583,6 +1606,15 @@ export default function PcpPage() {
                                 title={`Repetição da O.S. Anterior: #${e.os_anterior}`}
                               >
                                 REP
+                              </span>
+                            )}
+                            {!!e.related_orders_count && e.related_orders_count > 0 && (
+                              <span
+                                className="shrink-0 px-1 py-0.2 rounded text-[8px] bg-amber-500/20 text-amber-600 dark:text-amber-300 border border-amber-500/40 font-mono font-bold tracking-tight inline-flex items-center gap-0.5"
+                                title={`${e.related_orders_count} O.S. vinculada(s)`}
+                              >
+                                <Link2 className="h-2.5 w-2.5" />
+                                {e.related_orders_count}
                               </span>
                             )}
                             {e.urgente && (
