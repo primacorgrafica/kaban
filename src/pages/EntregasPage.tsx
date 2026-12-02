@@ -1170,23 +1170,51 @@ export default function EntregasPage() {
                           >
                             <div className="flex flex-col min-w-0">
                               {stop.isMerged ? (
-                                <div className="grid grid-cols-2 gap-x-1 gap-y-0.5 font-mono text-[11px] leading-tight" title={stop.displayTitle}>
-                                  {stop.orders.map((mo) => (
-                                    <span key={mo.id} className="truncate">
-                                      {mo.titulo}
+                                <>
+                                  <div className="flex items-center gap-1 font-mono leading-tight" title={stop.displayTitle}>
+                                    <span className="truncate">{order.titulo}</span>
+                                    <span className="text-[10px] text-primary font-bold shrink-0">
+                                      +{stop.orders.length - 1}
                                     </span>
-                                  ))}
-                                </div>
+                                  </div>
+                                  <Popover>
+                                    <PopoverTrigger asChild>
+                                      <button
+                                        type="button"
+                                        className="mt-0.5 w-fit inline-flex items-center gap-1 px-1.5 py-0 rounded border bg-primary/15 hover:bg-primary/25 text-primary border-primary/40 text-[9px] font-bold transition-colors cursor-pointer"
+                                        title="Clique para ver todas as O.S. agrupadas"
+                                      >
+                                        <Layers className="h-2.5 w-2.5" />
+                                        {stop.orders.length} OS Fundidas
+                                      </button>
+                                    </PopoverTrigger>
+                                    <PopoverContent align="start" className="w-72 p-2.5">
+                                      <div className="text-[11px] font-bold text-foreground mb-1.5 flex items-center gap-1.5">
+                                        <Layers className="h-3.5 w-3.5 text-primary" />
+                                        O.S. Agrupadas ({stop.orders.length})
+                                      </div>
+                                      <div className="space-y-1 max-h-52 overflow-y-auto pr-1">
+                                        {stop.orders.map((mo) => (
+                                          <div
+                                            key={mo.id}
+                                            className="flex items-start gap-2 text-[11px] py-1 border-b border-border/50 last:border-0"
+                                          >
+                                            <span className="font-mono font-bold text-primary shrink-0">
+                                              {mo.titulo}
+                                            </span>
+                                            <span className="text-muted-foreground truncate" title={mo.descricao}>
+                                              {mo.descricao || "—"}
+                                            </span>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </PopoverContent>
+                                  </Popover>
+                                </>
                               ) : (
                                 <span className="font-mono truncate block w-full" title={stop.displayTitle}>
                                   {stop.displayTitle}
                                 </span>
-                              )}
-                              {stop.isMerged && (
-                                <Badge className="bg-primary/20 text-primary border-primary/40 text-[9px] px-1 py-0 font-bold gap-1 mt-0.5 w-fit">
-                                  <Layers className="h-2.5 w-2.5" />
-                                  {stop.orders.length} OS Fundidas
-                                </Badge>
                               )}
                               {!stop.isMerged && (order.titulo.toUpperCase().startsWith("P") || order.tipo_entrega?.includes("prova_digital")) && (
                                 <Badge className="bg-purple-900/40 text-purple-300 border-purple-600/40 text-[9px] px-1 py-0 font-bold w-fit mt-0.5">
