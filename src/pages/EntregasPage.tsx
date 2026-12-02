@@ -1002,7 +1002,7 @@ export default function EntregasPage() {
             <div className="border rounded-lg overflow-x-auto overflow-y-auto flex-1 scrollbar-light">
               <Table className="table-fixed w-full min-w-[1260px]">
                 <TableHeader>
-                  <TableRow className="bg-muted/50 [&>th]:px-1.5 [&>th]:py-2 [&>th]:h-9 [&>th]:text-[11px]">
+                  <TableRow className="bg-muted/50 [&>th]:px-2.5 [&>th]:py-2 [&>th]:h-9 [&>th]:text-[11px]">
                     <TableHead className="whitespace-nowrap w-[28px] text-center">
                       <Checkbox
                         checked={
@@ -1022,18 +1022,15 @@ export default function EntregasPage() {
                       />
                     </TableHead>
                     <TableHead className="whitespace-nowrap w-[44px]">Flags</TableHead>
-                    <TableHead className="whitespace-nowrap w-[105px]">OS</TableHead>
-                    <TableHead className="whitespace-nowrap w-[110px]">Cliente</TableHead>
-                    <TableHead className="whitespace-nowrap w-[125px]">Descrição</TableHead>
-                    <TableHead className="whitespace-nowrap w-[120px] bg-blue-100 dark:bg-blue-900/30">
+                    <TableHead className="whitespace-nowrap w-[115px]">OS</TableHead>
+                    <TableHead className="whitespace-nowrap w-[130px]">Cliente</TableHead>
+                    <TableHead className="whitespace-nowrap w-[165px]">Descrição</TableHead>
+                    <TableHead className="whitespace-nowrap w-[135px] bg-blue-100 dark:bg-blue-900/30">
                       Status Prod.
                     </TableHead>
-                    <TableHead className="whitespace-nowrap w-[88px] bg-blue-100 dark:bg-blue-900/30">
-                      Atualização
-                    </TableHead>
-                    <TableHead className="whitespace-nowrap w-[68px]">Vendedor</TableHead>
-                    <TableHead className="whitespace-nowrap w-[132px]">Data Entrega</TableHead>
-                    <TableHead className="whitespace-nowrap w-[115px]">Endereço</TableHead>
+                    <TableHead className="whitespace-nowrap w-[78px]">Vendedor</TableHead>
+                    <TableHead className="whitespace-nowrap w-[135px]">Data Entrega</TableHead>
+                    <TableHead className="whitespace-nowrap w-[135px]">Endereço</TableHead>
                     <TableHead className="whitespace-nowrap w-[92px]">Região</TableHead>
                     <TableHead className="whitespace-nowrap w-[68px]">Tipo</TableHead>
                     <TableHead className="whitespace-nowrap w-[115px]">Status Entrega</TableHead>
@@ -1044,7 +1041,7 @@ export default function EntregasPage() {
                 <TableBody>
                   {rowsWithSeparators.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={15} className="text-center text-muted-foreground py-10">
+                      <TableCell colSpan={14} className="text-center text-muted-foreground py-10">
                         Nenhuma entrega encontrada para os filtros aplicados.
                       </TableCell>
                     </TableRow>
@@ -1054,7 +1051,7 @@ export default function EntregasPage() {
                         return (
                           <TableRow key={`sep-${idx}`} className="hover:bg-transparent">
                             <TableCell
-                              colSpan={15}
+                              colSpan={14}
                               className="h-6 bg-muted/40 border-t border-b text-xs text-muted-foreground font-semibold px-3"
                             >
                               {row.dateLabel}
@@ -1074,7 +1071,7 @@ export default function EntregasPage() {
                         <TableRow
                           key={stop.key}
                           className={cn(
-                            "[&>td]:px-1.5 [&>td]:py-1.5 transition-colors",
+                            "[&>td]:px-2.5 [&>td]:py-1.5 transition-colors",
                             isPriority && "bg-amber-500/10 dark:bg-amber-950/20 border-l-2 border-l-amber-500",
                             stop.isMerged && "bg-primary/[0.03]"
                           )}
@@ -1209,11 +1206,6 @@ export default function EntregasPage() {
                                 ({getStatusLabel(order.setor, order.setor_status)})
                               </span>
                             </div>
-                          </TableCell>
-
-                          {/* 6. Atualização (data/hora da última atualização da OS) */}
-                          <TableCell className="whitespace-nowrap text-xs bg-blue-50/50 dark:bg-blue-950/20 font-mono text-[11px]">
-                            {format(parseISO(order.updated_at), "dd/MM/yy HH:mm", { locale: ptBR })}
                           </TableCell>
 
                           {/* 7. Vendedor */}
