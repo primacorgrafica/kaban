@@ -1022,9 +1022,9 @@ export default function EntregasPage() {
                       />
                     </TableHead>
                     <TableHead className="whitespace-nowrap w-[44px]">Flags</TableHead>
-                    <TableHead className="whitespace-nowrap w-[115px]">OS</TableHead>
+                    <TableHead className="whitespace-nowrap w-[90px]">OS</TableHead>
                     <TableHead className="whitespace-nowrap w-[130px]">Cliente</TableHead>
-                    <TableHead className="whitespace-nowrap w-[165px]">Descrição</TableHead>
+                    <TableHead className="whitespace-nowrap w-[190px]">Descrição</TableHead>
                     <TableHead className="whitespace-nowrap w-[135px] bg-blue-100 dark:bg-blue-900/30">
                       Status Prod.
                     </TableHead>
@@ -1169,9 +1169,19 @@ export default function EntregasPage() {
                             )}
                           >
                             <div className="flex flex-col min-w-0">
-                              <span className="font-mono truncate block w-full" title={stop.displayTitle}>
-                                {stop.displayTitle}
-                              </span>
+                              {stop.isMerged ? (
+                                <div className="flex flex-col font-mono leading-tight gap-0.5" title={stop.displayTitle}>
+                                  {stop.orders.map((mo) => (
+                                    <span key={mo.id} className="truncate">
+                                      {mo.titulo}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="font-mono truncate block w-full" title={stop.displayTitle}>
+                                  {stop.displayTitle}
+                                </span>
+                              )}
                               {stop.isMerged && (
                                 <Badge className="bg-primary/20 text-primary border-primary/40 text-[9px] px-1 py-0 font-bold gap-1 mt-0.5 w-fit">
                                   <Layers className="h-2.5 w-2.5" />
