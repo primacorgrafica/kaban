@@ -983,7 +983,7 @@ export default function PcpPage() {
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-center my-1 xl:my-0">
           {/* Card: Pré-impressão (Entrada: <=5 verde, 6-15 amarelo, >=16 vermelho) */}
           <div
-            onClick={() => !isTvMode && navigate("/")}
+            onClick={() => !isTvMode && navigate("/pre")}
             className={`flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl transition-all border shadow-xs ${
               !isTvMode ? `cursor-pointer ${preTheme.hover} active:scale-95` : ""
             } bg-card/60 dark:bg-[#11212D]/80 ${getSectorBoxBorderClass("pre_impressao")} text-foreground dark:text-white`}

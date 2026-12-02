@@ -69,7 +69,7 @@ export function Layout({ children, searchQuery, onSearchChange, onAddOrder, acti
   const { activeStatusBySector } = useMuralAlertas();
 
   const currentStatusSectorKey: StatusSetorKey | null =
-    location.pathname === "/"
+    location.pathname.startsWith("/pre")
       ? "pre_impressao"
       : location.pathname.startsWith("/digital")
       ? "digital"
@@ -309,7 +309,7 @@ export function Layout({ children, searchQuery, onSearchChange, onAddOrder, acti
     // 3. Painel
     ...(hasModule("pcp") ? [{ to: "/pcp", label: "Painel", icon: ClipboardList }] : []),
     // 4. PRÉ-IMPRESSÃO
-    ...(canAccessSector("pre_impressao") ? [{ to: "/", label: "Pré-Impressão", icon: Monitor, count: deptCountsLoaded ? (deptCounts["pre_impressao"] ?? 0) : undefined }] : []),
+    ...(canAccessSector("pre_impressao") ? [{ to: "/pre", label: "Pré-Impressão", icon: Monitor, count: deptCountsLoaded ? (deptCounts["pre_impressao"] ?? 0) : undefined }] : []),
     // 5. CTP
     ...(canAccessSector("ctp") ? [{ to: "/ctp", label: "CTP", icon: Layers, count: deptCountsLoaded ? (deptCounts["ctp"] ?? 0) : undefined }] : []),
     // 6. DIGITAL

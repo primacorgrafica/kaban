@@ -148,7 +148,8 @@ const App = () => (
                 <Route path="/login" element={<PublicRoute><AuthPage /></PublicRoute>} />
                 <Route path="/apresentacao" element={<ApresentacaoPage />} />
                 <Route path="/institucional" element={<InstitucionalPage />} />
-                <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
+                <Route path="/" element={<ProtectedRoute><PcpPage /></ProtectedRoute>} />
+                <Route path="/pre" element={<ProtectedRoute><Index /></ProtectedRoute>} />
                 <Route path="/dashboard" element={<ProtectedRoute module="dashboard"><DashboardPage /></ProtectedRoute>} />
                 <Route path="/arquivados" element={<ProtectedRoute module="trabalhos_concluidos"><Index /></ProtectedRoute>} />
                 <Route path="/ctp" element={<ProtectedRoute module="ctp"><ProductionPage /></ProtectedRoute>} />
