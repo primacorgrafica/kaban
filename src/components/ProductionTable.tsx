@@ -392,8 +392,151 @@ export function ProductionTable({
         )}
       </div>
 
+      {/* Mobile Card View (< md) — evita scroll horizontal em celulares */}
+      <div className="md:hidden flex-1 overflow-y-auto p-2.5 space-y-2.5">
+        {sortedOrders.length === 0 ? (
+          <div className="h-44 flex flex-col items-center justify-center gap-2 text-center text-muted-foreground border border-dashed rounded-xl p-4">
+            <Filter className="h-7 w-7 opacity-40" />
+            <span className="text-xs">Nenhuma ordem de serviço encontrada com os filtros atuais.</span>
+          </div>
+        ) : (
+          sortedOrders.map((order) => {
+            const config = getStatusConfig(order);
+            const isSelected = selectedIds.has(order.id);
+            const isPriority = hasProductionPriority(order);
+            const isNearDeadline = order.prazo && new Date(order.prazo).getTime() <= Date.now();
+            const cleanProcs = sortAndFilterProcessos(order.processos || []);
+            const activeSupplies = SPECIAL_SUPPLIES.filter((s) =>
+              isSpecialSupplyActive(order.processos || [], s.id)
+            );
+
+            return (
+              <div
+                key={`mob-prod-${order.id}`}
+                onClick={() => handleOpenSlideOver(order)}
+                className={`rounded-xl border p-3 space-y-2 cursor-pointer transition-colors ${
+                  isPriority
+                    ? "bg-amber-500/[0.07] border-amber-500/50 border-l-4 border-l-amber-500"
+                    : isSelected
+                    ? "bg-[#253745]/50 border-primary/50"
+                    : "bg-card/85 border-border/80"
+                }`}
+              >
+                {/* Linha 1: Checkbox + Estrela + OS + Setor/Status */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0 flex-wrap" onClick={(e) => e.stopPropagation()}>
+                    <Checkbox
+                      checked={isSelected}
+                      onCheckedChange={() => toggleSelectOne(order.id)}
+                      className="rounded border-border"
+                    />
+                    {!permissions.isViewOnly && (
+                      <button
+                        type="button"
+                        onClick={() => void toggleProductionPriority(order, (id, data) => onUpdate(id, data))}
+                        className={`h-7 w-7 rounded-lg flex items-center justify-center ${
+                          isPriority ? "bg-amber-500/20 text-amber-500" : "text-muted-foreground/40"
+                        }`}
+                      >
+                        <Star className={`h-4 w-4 ${isPriority ? "fill-amber-500 text-amber-500" : ""}`} />
+                      </button>
+                    )}
+                    <span className="px-1.5 py-0.5 rounded bg-[#253745] text-[#CCD0CF] border border-[#4A5C6A]/60 font-mono-tech font-bold text-xs">
+                      {cleanOsNumber(order.titulo) || order.titulo?.replace(/^#+/, "")}
+                    </span>
+                    {showSectorColumn && order.setor && (
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold font-mono-tech uppercase bg-[#253745] text-sky-300 border border-[#4A5C6A]/60">
+                        {order.setor}
+                      </span>
+                    )}
+                  </div>
+
+                  {departmentContext !== "producao" ? (
+                    <span
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold font-mono-tech border shrink-0"
+                      style={{
+                        backgroundColor: `hsl(var(--status-${config.colorKey}-bg))`,
+                        borderColor: `hsl(var(--status-${config.colorKey}) / 0.3)`,
+                        color: `hsl(var(--status-${config.colorKey}))`,
+                      }}
+                    >
+                      <span className="truncate max-w-[95px]">{config.label}</span>
+                    </span>
+                  ) : (
+                    order.posicao_atual && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-accent/60 text-foreground border border-border/80 shrink-0 max-w-[120px] truncate">
+                        {order.posicao_atual}
+                      </span>
+                    )
+                  )}
+                </div>
+
+                {/* Linha 2: Cliente & Descrição */}
+                <div>
+                  <div className="font-bold text-xs text-foreground uppercase truncate">{order.cliente}</div>
+                  <div className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
+                    {order.descricao || "—"}
+                  </div>
+                </div>
+
+                {/* Linha 3: Metadados rápidos */}
+                <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground flex-wrap pt-1 border-t border-border/50">
+                  <span>
+                    Vend: <strong className="text-foreground">{formatVendedorNome(order.vendedor) || "—"}</strong>
+                  </span>
+                  {departmentContext === "producao" ? (
+                    <span>
+                      Prev:{" "}
+                      <strong className="font-mono-tech text-foreground">
+                        {order.previsao_cliente || "—"}
+                      </strong>
+                    </span>
+                  ) : order.prazo ? (
+                    <span className={`font-mono-tech ${isNearDeadline ? "text-rose-500 font-bold" : ""}`}>
+                      {format(new Date(order.prazo), "dd/MM HH:mm", { locale: ptBR })}
+                    </span>
+                  ) : null}
+                </div>
+
+                {/* Linha 4: Suprimentos / Processos + Botão de Ação */}
+                {(activeSupplies.length > 0 || cleanProcs.length > 0 || (departmentContext === "producao" && onSendToInspecao)) && (
+                  <div className="flex items-center justify-between gap-2 flex-wrap pt-1" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center gap-1 flex-wrap">
+                      {activeSupplies.map((s) => (
+                        <span
+                          key={s.id}
+                          className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded border ${getSpecialSupplyBadgeClasses(order.processos || [], s.id)}`}
+                        >
+                          {s.label}
+                        </span>
+                      ))}
+                      {cleanProcs.slice(0, 3).map((p) => (
+                        <span key={p} className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${getProcessoCor(p)}`}>
+                          {p}
+                        </span>
+                      ))}
+                    </div>
+
+                    {departmentContext === "producao" && onSendToInspecao && (
+                      <button
+                        type="button"
+                        onClick={() => onSendToInspecao(order.id)}
+                        className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm font-mono-tech"
+                      >
+                        <ShieldCheck className="h-3 w-3" />
+                        <span>INSPEÇÃO</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+
       {/* Table Container */}
-      <div className="flex-1 overflow-auto scrollbar-thin">
+      <div className="hidden md:block flex-1 overflow-auto scrollbar-thin">
         <Table className="w-full max-lg:min-w-[800px] text-left text-xs border-collapse">
           <TableHeader className="sticky top-0 bg-card/95 backdrop-blur-md z-10 border-b border-border">
             <TableRow className="border-border hover:bg-transparent">

@@ -85,7 +85,7 @@ export function MuralHeaderBanner() {
       <div
         onClick={handleOpenDetail}
         title="Mural de Alertas — Passe o mouse para pausar / Clique para ver detalhes"
-        className={`order-1 flex items-center gap-2.5 px-2.5 py-1 rounded-xl border text-xs cursor-pointer select-none transition-all duration-200 flex-1 min-w-0 max-w-sm sm:max-w-md md:max-w-xl lg:max-w-2xl xl:max-w-3xl overflow-hidden ${containerStyle}`}
+        className={`order-last basis-full w-full lg:basis-auto lg:order-1 flex items-center gap-2.5 px-2.5 py-1 rounded-xl border text-xs cursor-pointer select-none transition-all duration-200 flex-1 min-w-0 max-w-full lg:max-w-2xl xl:max-w-3xl overflow-hidden ${containerStyle}`}
       >
         {/* Badge fixo à esquerda no estilo do Radar PCP */}
         <div className={`flex items-center gap-1.5 uppercase tracking-wider shrink-0 px-2 py-0.5 rounded-lg border text-[10px] font-black ${badgeStyle}`}>

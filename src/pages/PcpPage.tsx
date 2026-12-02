@@ -944,43 +944,43 @@ export default function PcpPage() {
   const mainContent = (
     <div className={`flex flex-col h-full font-pcp ${isTvMode ? "bg-[#050811] text-slate-100 p-3 sm:p-4 select-none" : "space-y-3 text-foreground"}`}>
       {/* BARRA SUPERIOR: CABEÇALHO COM LOGO & RELÓGIO */}
-      <div className="flex flex-col xl:flex-row items-center justify-between gap-3 p-3 sm:p-4 rounded-2xl glass-bento shrink-0">
+      <div className="flex flex-col xl:flex-row items-center justify-between gap-2.5 sm:gap-3 p-2.5 sm:p-4 rounded-2xl glass-bento shrink-0">
         {/* Identificação: Logo Primacor à esquerda antes do título PAINEL */}
-        <div className="flex items-center gap-3 sm:gap-4 w-full xl:w-auto justify-between xl:justify-start">
-          <div className="flex items-center gap-3 sm:gap-4">
+        <div className="flex items-center gap-2 sm:gap-4 w-full xl:w-auto justify-between xl:justify-start">
+          <div className="flex items-center gap-2 sm:gap-4 min-w-0">
             <img
               src={logoSidebar}
               alt="Primacor Gráfica"
-              className={`h-8 sm:h-9 w-auto object-contain shrink-0 ${isTvMode ? "block" : "dark:block hidden"}`}
+              className={`h-7 sm:h-9 w-auto object-contain shrink-0 ${isTvMode ? "block" : "dark:block hidden"}`}
             />
             <img
               src={logoLight}
               alt="Primacor Gráfica"
-              className={`h-8 sm:h-9 w-auto object-contain shrink-0 ${isTvMode ? "hidden" : "dark:hidden block"}`}
+              className={`h-7 sm:h-9 w-auto object-contain shrink-0 ${isTvMode ? "hidden" : "dark:hidden block"}`}
             />
             <div className="h-6 w-px bg-border/80 dark:bg-[#4A5C6A]/60 hidden sm:block" />
-            <div className="flex items-center gap-2.5">
-              <div className="relative p-2 sm:p-2.5 rounded-xl bg-[#253745] border border-[#4A5C6A] text-[#CCD0CF] shadow-xs shrink-0">
+            <div className="flex items-center gap-2 sm:gap-2.5">
+              <div className="relative p-1.5 sm:p-2.5 rounded-xl bg-[#253745] border border-[#4A5C6A] text-[#CCD0CF] shadow-xs shrink-0">
                 <Tv className="h-4 w-4 sm:h-5 sm:w-5" />
                 <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5 sm:h-3 sm:w-3">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                   <span className="relative inline-flex rounded-full h-2.5 w-2.5 sm:h-3 sm:w-3 bg-emerald-500 shadow-[0_0_8px_#10b981]" />
                 </span>
               </div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground dark:text-white uppercase whitespace-nowrap">
+              <h1 className="text-lg sm:text-2xl font-black tracking-tight text-foreground dark:text-white uppercase whitespace-nowrap">
                 PAINEL
               </h1>
               <img
                 src={mascoteImg}
                 alt="Mascote Primacor"
-                className="h-16 sm:h-20 w-auto object-contain shrink-0 ml-2 -mb-3 sm:-mb-4 self-end"
+                className="h-11 sm:h-20 w-auto object-contain shrink-0 ml-1 sm:ml-2 -mb-2 sm:-mb-4 self-end"
               />
             </div>
           </div>
         </div>
 
         {/* Indicadores de Fluxo em Tempo Real: Pré-Impressão, Digital, Produção e Expedição */}
-        <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-center my-1 xl:my-0">
+        <div className="grid grid-cols-2 w-full sm:w-auto sm:flex sm:items-center gap-2 sm:gap-3 sm:flex-wrap justify-center my-0.5 sm:my-1 xl:my-0">
           {/* Card: Pré-impressão (Entrada: <=5 verde, 6-15 amarelo, >=16 vermelho) */}
           <div
             onClick={() => !isTvMode && navigate("/pre")}
@@ -1124,43 +1124,43 @@ export default function PcpPage() {
       </div>
 
       {/* SELETOR DE COLUNAS EM TELAS MENORES / MOBILE (< lg) */}
-      <div className="flex lg:hidden items-center justify-between gap-1 p-1 bg-muted/60 dark:bg-[#11212D]/80 rounded-xl border border-border/70 shrink-0 text-xs font-bold">
+      <div className="flex lg:hidden items-center gap-1 p-1 bg-muted/60 dark:bg-[#11212D]/80 rounded-xl border border-border/70 shrink-0 text-[11px] sm:text-xs font-bold overflow-x-auto scrollbar-none">
         <button
           onClick={() => setMobileTab("emitidas")}
-          className={`flex-1 py-1.5 px-2 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+          className={`flex-1 py-1.5 px-2 rounded-lg transition-all flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${
             mobileTab === "emitidas"
               ? "bg-blue-600 text-white shadow-xs"
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
-          <Layers className="h-3.5 w-3.5" />
+          <Layers className="h-3.5 w-3.5 shrink-0" />
           <span>Emitidas ({totalEmitidasHoje})</span>
         </button>
         <button
           onClick={() => setMobileTab("liberadas")}
-          className={`flex-1 py-1.5 px-2 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+          className={`flex-1 py-1.5 px-2 rounded-lg transition-all flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${
             mobileTab === "liberadas"
               ? "bg-emerald-600 text-white shadow-xs"
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
-          <CheckCircle2 className="h-3.5 w-3.5" />
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
           <span>Liberadas ({totalLiberadasHoje})</span>
         </button>
         <button
           onClick={() => setMobileTab("expedicao")}
-          className={`flex-1 py-1.5 px-2 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+          className={`flex-1 py-1.5 px-2 rounded-lg transition-all flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${
             mobileTab === "expedicao"
               ? "bg-violet-600 text-white shadow-xs"
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
-          <Truck className="h-3.5 w-3.5" />
+          <Truck className="h-3.5 w-3.5 shrink-0" />
           <span>Expedição ({totalExpedicaoHoje})</span>
         </button>
         <button
           onClick={() => setMobileTab("todas")}
-          className={`py-1.5 px-2.5 rounded-lg transition-all ${
+          className={`py-1.5 px-2.5 rounded-lg transition-all whitespace-nowrap shrink-0 ${
             mobileTab === "todas"
               ? "bg-slate-800 text-white dark:bg-slate-700 shadow-xs"
               : "text-muted-foreground hover:text-foreground"

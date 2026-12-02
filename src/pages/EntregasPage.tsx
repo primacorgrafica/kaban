@@ -658,10 +658,10 @@ export default function EntregasPage() {
     >
       <div className="flex flex-col h-full gap-3 sm:gap-4 p-2 sm:p-4">
         {/* Header Superior com Modos de Visualização e Ações */}
-        <div className="flex items-center flex-wrap justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-xl font-bold text-foreground">Gestão de Entregas</h1>
-            <div className="flex items-center rounded-lg bg-muted/60 border border-border p-0.5">
+        <div className="flex flex-col sm:flex-row sm:items-center flex-wrap justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap min-w-0">
+            <h1 className="text-lg sm:text-xl font-bold text-foreground">Gestão de Entregas</h1>
+            <div className="flex items-center rounded-lg bg-muted/60 border border-border p-0.5 max-w-full overflow-x-auto scrollbar-none">
               <Button
                 variant={viewMode === "tabela" ? "secondary" : "ghost"}
                 size="sm"
@@ -789,11 +789,11 @@ export default function EntregasPage() {
         </div>
 
         {/* Barra de Filtros da Fase 2 (Vendedor, Data de Entrega de/até, Status de Entrega, Prioridades) */}
-        <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-border bg-card/60 flex-wrap">
-          <div className="flex items-center gap-2 flex-wrap flex-1">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg border border-border bg-card/60 flex-wrap">
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:flex-wrap flex-1">
             {/* 1. Filtro por Vendedor */}
             <Select value={filterVendedor} onValueChange={setFilterVendedor}>
-              <SelectTrigger className="h-8 text-xs w-[145px]">
+              <SelectTrigger className="h-8 text-xs w-full sm:w-[145px]">
                 <SelectValue placeholder="Vendedor" />
               </SelectTrigger>
               <SelectContent className="max-h-60">
@@ -810,7 +810,7 @@ export default function EntregasPage() {
 
             {/* 2. Filtro por Status de Entrega */}
             <Select value={filterStatusEntrega} onValueChange={setFilterStatusEntrega}>
-              <SelectTrigger className="h-8 text-xs w-[175px]">
+              <SelectTrigger className="h-8 text-xs w-full sm:w-[175px]">
                 <SelectValue placeholder="Status Entrega" />
               </SelectTrigger>
               <SelectContent>
@@ -827,7 +827,7 @@ export default function EntregasPage() {
 
             {/* 2.5 Filtro rápido por Data de Entrega */}
             <Select value={filterQuickDate} onValueChange={setFilterQuickDate}>
-              <SelectTrigger className="h-8 text-xs w-[155px]">
+              <SelectTrigger className="h-8 text-xs w-full sm:w-[155px]">
                 <SelectValue placeholder="Data de Entrega" />
               </SelectTrigger>
               <SelectContent>
@@ -840,23 +840,23 @@ export default function EntregasPage() {
             </Select>
 
             {/* 3. Filtro por Data de Entrega (De / Até) */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] text-muted-foreground">Entrega:</span>
+            <div className="col-span-2 sm:col-span-1 flex items-center gap-1.5">
+              <span className="text-[11px] text-muted-foreground shrink-0">Entrega:</span>
               <Input
                 type="date"
                 value={filterDateFrom}
                 onChange={(e) => setFilterDateFrom(e.target.value)}
                 placeholder="De"
-                className="h-8 text-xs w-[125px] px-2"
+                className="h-8 text-xs flex-1 sm:w-[125px] sm:flex-none px-2"
                 title="Data de Entrega inicial"
               />
-              <span className="text-muted-foreground text-xs">até</span>
+              <span className="text-muted-foreground text-xs shrink-0">até</span>
               <Input
                 type="date"
                 value={filterDateTo}
                 onChange={(e) => setFilterDateTo(e.target.value)}
                 placeholder="Até"
-                className="h-8 text-xs w-[125px] px-2"
+                className="h-8 text-xs flex-1 sm:w-[125px] sm:flex-none px-2"
                 title="Data de Entrega final"
               />
             </div>
@@ -999,7 +999,354 @@ export default function EntregasPage() {
               </div>
             )}
 
-            <div className="border rounded-lg overflow-x-auto overflow-y-auto flex-1 scrollbar-light">
+            {/* Lista Mobile em Cards (< md) — evita scroll horizontal em celulares */}
+            <div className="md:hidden flex-1 overflow-y-auto space-y-2.5 pb-6">
+              {rowsWithSeparators.length === 0 ? (
+                <div className="text-center text-muted-foreground py-10 border rounded-lg bg-card/40 text-xs">
+                  Nenhuma entrega encontrada para os filtros aplicados.
+                </div>
+              ) : (
+                rowsWithSeparators.map((row) => {
+                  if (row.type === "separator") {
+                    return (
+                      <div
+                        key={row.key}
+                        className="px-3 py-1.5 rounded-lg bg-muted/80 border border-border font-bold text-xs text-primary flex items-center gap-2"
+                      >
+                        {row.icon}
+                        <span>{row.label}</span>
+                      </div>
+                    );
+                  }
+
+                  const stop = row.stop;
+                  const order = stop.primaryOrder;
+                  const statusEntregaKey = (order.status_entrega || "pendente") as StatusEntrega;
+                  const statusConfig =
+                    DELIVERY_STATUS_CONFIG[statusEntregaKey] || DELIVERY_STATUS_CONFIG.pendente;
+                  const isPriority = Boolean(order.rota_prioridade || order.urgente);
+                  const isStopChecked = stop.allOrderIds.every((id) => selectedRowIds.has(id));
+
+                  return (
+                    <div
+                      key={stop.key}
+                      className={cn(
+                        "rounded-xl border border-border bg-card/85 p-3 space-y-2.5 shadow-xs",
+                        isPriority && "bg-amber-500/10 border-l-4 border-l-amber-500",
+                        stop.isMerged && "ring-1 ring-primary/30"
+                      )}
+                    >
+                      {/* Linha 1: Checkbox + Estrela + OS + Badges + Ações */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                          <Checkbox
+                            checked={isStopChecked}
+                            onCheckedChange={(checked) => {
+                              setSelectedRowIds((prev) => {
+                                const next = new Set(prev);
+                                if (checked) {
+                                  stop.allOrderIds.forEach((id) => next.add(id));
+                                } else {
+                                  stop.allOrderIds.forEach((id) => next.delete(id));
+                                }
+                                return next;
+                              });
+                            }}
+                          />
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7"
+                            onClick={() => handleTogglePriority(order.id, isPriority, stop.allOrderIds)}
+                          >
+                            <Star
+                              className={cn(
+                                "h-4 w-4",
+                                isPriority ? "fill-amber-400 text-amber-400" : "text-muted-foreground/40"
+                              )}
+                            />
+                          </Button>
+                          {stop.isMerged ? (
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <button
+                                  type="button"
+                                  className="inline-flex items-center gap-1 font-mono font-bold text-xs text-foreground px-1.5 py-0.5 rounded bg-primary/15 border border-primary/30"
+                                >
+                                  <span>{order.titulo} +{stop.orders.length - 1}</span>
+                                  <Layers className="h-3 w-3 text-primary" />
+                                </button>
+                              </PopoverTrigger>
+                              <PopoverContent align="start" className="w-72 p-2.5">
+                                <div className="text-[11px] font-bold mb-1.5 flex items-center gap-1.5">
+                                  <Layers className="h-3.5 w-3.5 text-primary" />
+                                  O.S. Agrupadas ({stop.orders.length})
+                                </div>
+                                <div className="space-y-1 max-h-48 overflow-y-auto">
+                                  {stop.orders.map((mo) => (
+                                    <div key={mo.id} className="flex gap-2 text-[11px] py-1 border-b border-border/50 last:border-0">
+                                      <span className="font-mono font-bold text-primary shrink-0">{mo.titulo}</span>
+                                      <span className="text-muted-foreground truncate">{mo.descricao || "—"}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </PopoverContent>
+                            </Popover>
+                          ) : (
+                            <span className="font-mono font-bold text-sm text-foreground">{stop.displayTitle}</span>
+                          )}
+                          {order.tipo_entrega?.includes("coleta") && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                              <PackagePlus className="h-3 w-3" /> Coleta
+                            </span>
+                          )}
+                          {order.urgente && (
+                            <span className="inline-flex items-center px-1 py-0.5 rounded text-[10px] font-bold bg-red-500/15 text-red-500 border border-red-500/30">
+                              <AlertTriangle className="h-3 w-3" />
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          {stop.isMerged ? (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              disabled={Boolean(order.rota_numero)}
+                              onClick={() => handleUnmerge(stop.paradaAgrupadaId!)}
+                              className="h-7 w-7 text-amber-500"
+                              title="Desfazer fusão"
+                            >
+                              <Unlink className="h-3.5 w-3.5" />
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleOpenMerge(order)}
+                              className="h-7 w-7 text-muted-foreground"
+                              title="Fundir O.S."
+                            >
+                              <Layers className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                          {(order.tipo_entrega?.includes("demanda_manual") ||
+                            order.tipo_entrega?.includes("coleta")) && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setOrderToDelete(order)}
+                              className="h-7 w-7 text-muted-foreground hover:text-red-500"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Linha 2: Cliente & Descrição */}
+                      <div>
+                        <div className="font-bold text-xs text-foreground uppercase truncate">{order.cliente}</div>
+                        <div className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
+                          {stop.displayDescricao || "—"}
+                        </div>
+                      </div>
+
+                      {/* Linha 3: Status Produção & Vendedor & Data Entrega */}
+                      <div className="grid grid-cols-2 gap-2 text-[11px] bg-muted/40 rounded-lg p-2 border border-border/50">
+                        <div>
+                          <span className="text-muted-foreground block text-[10px]">Status Prod.</span>
+                          <span className="font-semibold text-foreground">
+                            {getSectorLabel(order.setor)} ({getStatusLabel(order.setor, order.setor_status)})
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground block text-[10px]">Vendedor</span>
+                          <span className="font-medium text-foreground">{order.vendedor || "—"}</span>
+                        </div>
+                        <div className="col-span-2 flex items-center justify-between gap-2 pt-1 border-t border-border/40">
+                          <span className="text-[10px] text-muted-foreground shrink-0">Entrega:</span>
+                          <Input
+                            key={`mob-${order.id}-${order.entrega_data_limite || "empty"}`}
+                            type="datetime-local"
+                            className={cn(
+                              "h-7 px-1 text-xs md:text-xs flex-1 border-none bg-transparent shadow-none",
+                              getDateColorClass(order.entrega_data_limite),
+                              !order.entrega_data_limite && "text-muted-foreground"
+                            )}
+                            defaultValue={
+                              order.entrega_data_limite
+                                ? format(parseISO(order.entrega_data_limite), "yyyy-MM-dd'T'HH:mm")
+                                : ""
+                            }
+                            onBlur={(e) => {
+                              if (e.target.value) {
+                                void handleDateChange(order.id, new Date(e.target.value), stop.allOrderIds);
+                              } else {
+                                void handleDateChange(order.id, undefined, stop.allOrderIds);
+                              }
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Linha 4: Endereço */}
+                      <div className="text-xs">
+                        <DeliveryAddressCell
+                          address={order.entrega_endereco}
+                          fallbackAddress={order.endereco_entrega}
+                        />
+                      </div>
+
+                      {/* Linha 5: Região, Tipo, Status Entrega e Rota */}
+                      <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-border/60">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <DeliveryRegionCell
+                            orderId={order.id}
+                            regiao={order.regiao}
+                            regionalId={order.regional_id}
+                            localidadeId={order.localidade_id}
+                            regionaisCache={regionaisCache}
+                            onRegionUpdated={(selection) => {
+                              const idSet = new Set(stop.allOrderIds);
+                              setAllOrders((prev) =>
+                                prev.map((o) =>
+                                  idSet.has(o.id)
+                                    ? {
+                                        ...o,
+                                        regiao: selection.regionalNome,
+                                        regional_id: selection.regionalId,
+                                        localidade_id: selection.localidadeId,
+                                      }
+                                    : o
+                                )
+                              );
+                              for (const id of stop.allOrderIds) {
+                                void updateDeliveryRegion(id, {
+                                  regional_id: selection.regionalId,
+                                  localidade_id: selection.localidadeId,
+                                  regiao: selection.regionalNome,
+                                });
+                              }
+                            }}
+                          />
+                          <DeliveryVehicleTypeCell
+                            orderId={order.id}
+                            tipo={(() => {
+                              const te = Array.isArray(order.tipo_entrega)
+                                ? order.tipo_entrega.join(" ").toLowerCase()
+                                : String(order.tipo_entrega || "").toLowerCase();
+                              if (te.includes("retira")) return "retira";
+                              if (te.includes("carro")) return "carro";
+                              if (te.includes("moto")) return "moto";
+                              return order.tipo_veiculo_entrega === "carro" ? "carro" : null;
+                            })()}
+                            onTypeUpdated={(newType) => {
+                              const idSet = new Set(stop.allOrderIds);
+                              setAllOrders((prev) =>
+                                prev.map((o) =>
+                                  idSet.has(o.id) ? { ...o, tipo_veiculo_entrega: newType } : o
+                                )
+                              );
+                              for (const id of stop.allOrderIds) {
+                                void updateDeliveryVehicleType(id, newType);
+                              }
+                            }}
+                          />
+                        </div>
+
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              if (order.status_entrega === "entregue") {
+                                setSelectedDeliveredOrder(order);
+                              } else {
+                                setSelectedOrderForDriver(order);
+                              }
+                            }}
+                            className="h-7 px-2 text-[11px] gap-1"
+                          >
+                            <Badge variant="outline" className={cn("text-[10px] px-1 py-0 font-normal", statusConfig.badgeClass)}>
+                              {statusConfig.label}
+                            </Badge>
+                            {order.entregador_id && (
+                              <span className="truncate max-w-[90px] font-medium">
+                                {driverMap.get(order.entregador_id)}
+                              </span>
+                            )}
+                          </Button>
+
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <button
+                                type="button"
+                                className="flex items-center gap-1 px-2 py-1 rounded border border-border bg-card hover:bg-muted text-xs font-medium cursor-pointer"
+                              >
+                                {order.rota_numero ? (
+                                  <span className={order.rota_numero === "RETIRA" ? "text-purple-400 font-bold" : "text-primary font-bold"}>
+                                    {order.rota_numero === "RETIRA" ? "RETIRA" : `Rota ${order.rota_numero}`}
+                                  </span>
+                                ) : (
+                                  <span className="text-muted-foreground text-[11px]">+ Rota</span>
+                                )}
+                              </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="text-xs w-36">
+                              {ROTAS_DISPONIVEIS.map((r) => (
+                                <DropdownMenuItem
+                                  key={r.id}
+                                  onClick={async () => {
+                                    for (const id of stop.allOrderIds) {
+                                      await assignOrderToRoute(id, r.id);
+                                    }
+                                    toast.success(`Demanda alocada na ${r.label}`);
+                                    const idSet = new Set(stop.allOrderIds);
+                                    setAllOrders((prev) =>
+                                      prev.map((o) => (idSet.has(o.id) ? { ...o, rota_numero: r.id } : o))
+                                    );
+                                  }}
+                                  className="text-xs cursor-pointer"
+                                >
+                                  {r.isRetira ? "🏬 " : "🚚 "}
+                                  {r.label}
+                                </DropdownMenuItem>
+                              ))}
+                              {order.rota_numero && (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    onClick={async () => {
+                                      for (const id of stop.allOrderIds) {
+                                        await assignOrderToRoute(id, null);
+                                      }
+                                      toast.info("Demanda removida da rota.");
+                                      const idSet = new Set(stop.allOrderIds);
+                                      setAllOrders((prev) =>
+                                        prev.map((o) =>
+                                          idSet.has(o.id) ? { ...o, rota_numero: null, rota_sequencia: null } : o
+                                        )
+                                      );
+                                    }}
+                                    className="text-xs text-red-500 cursor-pointer"
+                                  >
+                                    Remover da Rota
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="hidden md:block border rounded-lg overflow-x-auto overflow-y-auto flex-1 scrollbar-light">
               <Table className="table-fixed w-full min-w-[1260px]">
                 <TableHeader>
                   <TableRow className="bg-muted/50 [&>th]:px-2.5 [&>th]:py-2 [&>th]:h-9 [&>th]:text-[11px]">
