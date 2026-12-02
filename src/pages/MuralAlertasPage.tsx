@@ -168,8 +168,7 @@ export default function MuralAlertasPage() {
                   setStatusDialogOpen(true);
                 }}
                 size="sm"
-                variant="outline"
-                className="border-amber-500/50 text-amber-400 hover:bg-amber-500/10 text-xs h-9 rounded-xl font-bold gap-1.5"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 text-xs h-9 rounded-xl shadow-xs font-bold gap-1.5"
               >
                 <AlertTriangle className="h-4 w-4" />
                 <span>Alerta de Status</span>
