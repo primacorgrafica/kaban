@@ -248,7 +248,11 @@ export function ProductionKanbanBoard({
         detalhes: { motivo: motivoParada.trim() },
         usuario_nome: "Operador",
       });
-    } else if (pendingMove.toStatus === "aguardando_novo_arquivo" || pendingMove.toStatus === "paralisado") {
+    } else if (pendingMove.toStatus === "aguardando_novo_arquivo" || pendingMove.toStatus === "paralisado" || pendingMove.toStatus === "parado") {
+      if (department.id === "manutencao" && pendingMove.toStatus === "parado" && !motivoParada.trim()) {
+        toast.error("Informe o motivo da parada para mover o card para PARADO.");
+        return;
+      }
       onUpdate(pendingMove.id, { observacao: motivoParada.trim() || null });
     }
     onMove(pendingMove.id, pendingMove.toStatus, pendingMove.newIndex);
@@ -348,7 +352,7 @@ export function ProductionKanbanBoard({
             <div className="p-3.5 rounded-xl border border-amber-500/40 bg-amber-500/10 space-y-2 text-left my-2">
               <Label className="text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5 uppercase">
                 <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
-                Motivo da Parada {department.id === "inspecao" ? "(Obrigatório)*" : ""}
+                Motivo da Parada {(department.id === "inspecao" || (department.id === "manutencao" && pendingMove?.toStatus === "parado")) ? "(Obrigatório)*" : ""}
               </Label>
               <Textarea
                 value={motivoParada}
