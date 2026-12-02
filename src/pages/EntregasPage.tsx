@@ -1021,20 +1021,20 @@ export default function EntregasPage() {
                         title="Selecionar todas as entregas"
                       />
                     </TableHead>
-                    <TableHead className="whitespace-nowrap w-[44px]">Flags</TableHead>
-                    <TableHead className="whitespace-nowrap w-[90px]">OS</TableHead>
-                    <TableHead className="whitespace-nowrap w-[130px]">Cliente</TableHead>
-                    <TableHead className="whitespace-nowrap w-[190px]">Descrição</TableHead>
-                    <TableHead className="whitespace-nowrap w-[135px] bg-blue-100 dark:bg-blue-900/30">
+                    <TableHead className="whitespace-nowrap w-[46px]">Flags</TableHead>
+                    <TableHead className="whitespace-nowrap w-[94px]" style={{ width: 94 }}>OS</TableHead>
+                    <TableHead className="whitespace-nowrap w-[155px]">Cliente</TableHead>
+                    <TableHead className="whitespace-nowrap min-w-[200px]">Descrição</TableHead>
+                    <TableHead className="whitespace-nowrap w-[140px] bg-blue-100 dark:bg-blue-900/30">
                       Status Prod.
                     </TableHead>
-                    <TableHead className="whitespace-nowrap w-[78px]">Vendedor</TableHead>
-                    <TableHead className="whitespace-nowrap w-[135px]">Data Entrega</TableHead>
-                    <TableHead className="whitespace-nowrap w-[135px]">Endereço</TableHead>
-                    <TableHead className="whitespace-nowrap w-[92px]">Região</TableHead>
-                    <TableHead className="whitespace-nowrap w-[68px]">Tipo</TableHead>
-                    <TableHead className="whitespace-nowrap w-[115px]">Status Entrega</TableHead>
-                    <TableHead className="whitespace-nowrap w-[72px]">Atribuir</TableHead>
+                    <TableHead className="whitespace-nowrap w-[82px]">Vendedor</TableHead>
+                    <TableHead className="whitespace-nowrap w-[138px]">Data Entrega</TableHead>
+                    <TableHead className="whitespace-nowrap w-[150px]">Endereço</TableHead>
+                    <TableHead className="whitespace-nowrap w-[100px]">Região</TableHead>
+                    <TableHead className="whitespace-nowrap w-[74px]">Tipo</TableHead>
+                    <TableHead className="whitespace-nowrap w-[125px]">Status Entrega</TableHead>
+                    <TableHead className="whitespace-nowrap w-[78px]">Atribuir</TableHead>
                     <TableHead className="whitespace-nowrap w-[56px] text-center">Ações</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -1170,7 +1170,7 @@ export default function EntregasPage() {
                           >
                             <div className="flex flex-col min-w-0">
                               {stop.isMerged ? (
-                                <div className="flex flex-col font-mono leading-tight gap-0.5" title={stop.displayTitle}>
+                                <div className="grid grid-cols-2 gap-x-1 gap-y-0.5 font-mono text-[11px] leading-tight" title={stop.displayTitle}>
                                   {stop.orders.map((mo) => (
                                     <span key={mo.id} className="truncate">
                                       {mo.titulo}
