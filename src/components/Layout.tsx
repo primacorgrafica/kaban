@@ -82,9 +82,9 @@ export function Layout({ children, searchQuery, onSearchChange, onAddOrder, acti
   const activeSectorAlert = currentStatusSectorKey ? activeStatusBySector[currentStatusSectorKey] : undefined;
   const mainSectorAlertBg =
     activeSectorAlert?.nivel === "vermelho"
-      ? "bg-red-500/[0.08]"
+      ? "bg-red-600/20"
       : activeSectorAlert?.nivel === "amarelo"
-      ? "bg-amber-400/[0.08]"
+      ? "bg-amber-500/20"
       : "";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
