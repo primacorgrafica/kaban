@@ -5,6 +5,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useMuralAlertas } from "@/hooks/useMuralAlertas";
 import { MuralAlerta, MuralAlertaInput } from "@/types/mural";
 import { MuralAlertaDialog } from "@/components/mural/MuralAlertaDialog";
+import { StatusAlertaDialog } from "@/components/mural/StatusAlertaDialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -49,12 +50,18 @@ export default function MuralAlertasPage() {
     alertas,
     loading: muralLoading,
     canManageMural,
+    canManageStatusAlert,
+    activeStatusAlerts,
+    activeStatusBySector,
     criarAlerta,
     editarAlerta,
     excluirAlerta,
+    criarStatusAlerta,
+    encerrarStatusAlerta,
   } = useMuralAlertas();
 
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [statusDialogOpen, setStatusDialogOpen] = useState(false);
   const [alertaToEdit, setAlertaToEdit] = useState<MuralAlerta | null>(null);
   const [deleteAlertId, setDeleteAlertId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -147,6 +154,18 @@ export default function MuralAlertasPage() {
               {filterAtivosOnly ? "Exibindo apenas Ativos" : "Todos os Alertas"}
             </Button>
 
+            {canManageStatusAlert && (
+              <Button
+                onClick={() => setStatusDialogOpen(true)}
+                size="sm"
+                variant="outline"
+                className="border-amber-500/50 text-amber-400 hover:bg-amber-500/10 text-xs h-9 rounded-xl font-bold gap-1.5"
+              >
+                <AlertTriangle className="h-4 w-4" />
+                <span>Alerta de Status</span>
+              </Button>
+            )}
+
             {canManageMural && (
               <Button
                 onClick={handleOpenNew}
@@ -159,6 +178,51 @@ export default function MuralAlertasPage() {
             )}
           </div>
         </div>
+
+        {/* Alertas de Status Ativos nos Setores */}
+        {activeStatusAlerts.length > 0 && (
+          <div className="mb-4 p-3 rounded-xl border border-border bg-card/70 space-y-2">
+            <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Alertas de Status Ativos no Painel
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {activeStatusAlerts.map((st) => (
+                <div
+                  key={st.alerta.id}
+                  className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs ${
+                    st.nivel === "vermelho"
+                      ? "bg-red-500/10 border-red-500/60 text-red-300"
+                      : "bg-amber-500/10 border-amber-400/60 text-amber-300"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold truncate">{st.alerta.mensagem}</div>
+                    <div className="text-[11px] opacity-80">
+                      {st.expiresAt
+                        ? `Encerra em ${new Date(st.expiresAt).toLocaleString("pt-BR", {
+                            day: "2-digit",
+                            month: "2-digit",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}`
+                        : "Encerramento manual"}
+                    </div>
+                  </div>
+                  {canManageStatusAlert && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void encerrarStatusAlerta(st.alerta.id)}
+                      className="h-7 px-2.5 text-[11px] shrink-0"
+                    >
+                      Encerrar
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Listagem de Alertas */}
         {muralLoading ? (
@@ -353,6 +417,15 @@ export default function MuralAlertasPage() {
           onOpenChange={setDialogOpen}
           alertaToEdit={alertaToEdit}
           onSave={handleSaveAlerta}
+        />
+      )}
+
+      {canManageStatusAlert && (
+        <StatusAlertaDialog
+          open={statusDialogOpen}
+          onOpenChange={setStatusDialogOpen}
+          activeStatusBySector={activeStatusBySector}
+          onSubmit={criarStatusAlerta}
         />
       )}
 

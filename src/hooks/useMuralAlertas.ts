@@ -1,7 +1,18 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./useAuth";
-import { MuralAlerta, MuralAlertaInput, MuralTipo } from "@/types/mural";
+import {
+  MuralAlerta,
+  MuralAlertaInput,
+  MuralTipo,
+  ParsedStatusAlerta,
+  StatusAlertaNivel,
+  StatusSetorKey,
+  buildStatusAlertaMessage,
+  buildStatusAlertaTitle,
+  isStatusAlertaExpired,
+  parseStatusAlerta,
+} from "@/types/mural";
 import { toast } from "sonner";
 
 const CACHE_KEY = "kaban_mural_alertas_v2";
@@ -44,6 +55,18 @@ export function useMuralAlertas() {
   const canManageMural = useMemo(() => {
     return isAdmin || role === "coordenador" || role === "rh";
   }, [isAdmin, role]);
+
+  // Alerta de Status: restrito exclusivamente a Administradores e Coordenadores
+  const canManageStatusAlert = useMemo(() => {
+    return isAdmin || role === "coordenador";
+  }, [isAdmin, role]);
+
+  // Tick a cada 30s para expirar automaticamente alertas de status cujo prazo venceu
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
 
   const fetchAlertas = useCallback(async () => {
     try {
@@ -143,8 +166,35 @@ export function useMuralAlertas() {
 
   // Alertas ativos para exibição no topo global do sistema
   const activeAlerts = useMemo(() => {
-    return alertas.filter((a) => a.ativo);
-  }, [alertas]);
+    const now = new Date(nowTick);
+    return alertas.filter((a) => {
+      if (!a.ativo) return false;
+      const parsedStatus = parseStatusAlerta(a);
+      if (parsedStatus && isStatusAlertaExpired(parsedStatus, now)) {
+        return false;
+      }
+      return true;
+    });
+  }, [alertas, nowTick]);
+
+  const activeStatusAlerts = useMemo(() => {
+    const list: ParsedStatusAlerta[] = [];
+    for (const a of activeAlerts) {
+      const parsed = parseStatusAlerta(a);
+      if (parsed) list.push(parsed);
+    }
+    return list;
+  }, [activeAlerts]);
+
+  const activeStatusBySector = useMemo(() => {
+    const map: Partial<Record<StatusSetorKey, ParsedStatusAlerta>> = {};
+    for (const item of activeStatusAlerts) {
+      if (!map[item.setor]) {
+        map[item.setor] = item;
+      }
+    }
+    return map;
+  }, [activeStatusAlerts]);
 
   // Alerta principal (mais recente publicado e ativo)
   const primaryAlert = activeAlerts[0] || null;
@@ -396,15 +446,57 @@ export function useMuralAlertas() {
     }
   };
 
+  const encerrarStatusAlerta = async (id: string) => {
+    if (!canManageStatusAlert) {
+      toast.error("Apenas Administradores e Coordenadores podem encerrar alertas de status.");
+      return { success: false, error: "Sem permissão" };
+    }
+    return editarAlerta(id, { ativo: false });
+  };
+
+  const criarStatusAlerta = async (params: {
+    setor: StatusSetorKey;
+    nivel: StatusAlertaNivel;
+    motivo: string;
+    expiresAt: string | null;
+  }) => {
+    if (!canManageStatusAlert) {
+      toast.error("Apenas Administradores e Coordenadores podem cadastrar alertas de status.");
+      return { success: false, error: "Sem permissão" };
+    }
+
+    // Encerra qualquer alerta de status ativo anterior para o mesmo setor (regra: 1 por setor)
+    const anteriores = activeStatusAlerts.filter((s) => s.setor === params.setor);
+    for (const prev of anteriores) {
+      await editarAlerta(prev.alerta.id, { ativo: false });
+    }
+
+    const titulo = buildStatusAlertaTitle(params.setor, params.nivel, params.expiresAt);
+    const mensagem = buildStatusAlertaMessage(params.setor, params.motivo);
+    const tipo: MuralTipo = params.nivel === "vermelho" ? "urgente" : "importante";
+
+    return criarAlerta({
+      titulo,
+      mensagem,
+      tipo,
+      ativo: true,
+    });
+  };
+
   return {
     alertas,
     activeAlerts,
+    activeStatusAlerts,
+    activeStatusBySector,
     primaryAlert,
     loading,
     canManageMural,
+    canManageStatusAlert,
     criarAlerta,
     editarAlerta,
     excluirAlerta,
+    criarStatusAlerta,
+    encerrarStatusAlerta,
     refetch: fetchAlertas,
   };
 }

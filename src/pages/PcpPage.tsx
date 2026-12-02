@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Layout } from "@/components/Layout";
 import { useAuth } from "@/hooks/useAuth";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useMuralAlertas } from "@/hooks/useMuralAlertas";
 import { supabase } from "@/integrations/supabase/client";
 import { format, parseISO, isToday } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -309,6 +310,19 @@ export default function PcpPage() {
     expedicao: 0,
     loading: true,
   });
+
+  const { activeStatusBySector } = useMuralAlertas();
+
+  const getSectorBoxBorderClass = (setorKey: "pre_impressao" | "digital" | "producao" | "expedicao") => {
+    const st = activeStatusBySector[setorKey];
+    if (st?.nivel === "vermelho") {
+      return "border-red-500 ring-1 ring-red-500/70 shadow-[0_0_12px_rgba(239,68,68,0.25)]";
+    }
+    if (st?.nivel === "amarelo") {
+      return "border-amber-400 ring-1 ring-amber-400/70 shadow-[0_0_12px_rgba(251,191,36,0.25)]";
+    }
+    return "border-border dark:border-[#4A5C6A]/60";
+  };
 
   // TV Mode States
   const [isTvMode, setIsTvMode] = useState(() => {
@@ -972,8 +986,7 @@ export default function PcpPage() {
             onClick={() => !isTvMode && navigate("/")}
             className={`flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl transition-all border shadow-xs ${
               !isTvMode ? `cursor-pointer ${preTheme.hover} active:scale-95` : ""
-            } bg-card/60 dark:bg-[#11212D]/80 border-border dark:border-[#4A5C6A]/60 text-foreground dark:text-white`}
-            title="Pré-Impressão (Clique para abrir Pré-Impressão)"
+            } bg-card/60 dark:bg-[#11212D]/80 ${getSectorBoxBorderClass("pre_impressao")} text-foreground dark:text-white`}
           >
             <div className={`p-1.5 rounded-lg border shrink-0 ${preTheme.iconBg}`}>
               <Monitor className="h-4 w-4" />
@@ -998,8 +1011,7 @@ export default function PcpPage() {
             onClick={() => !isTvMode && navigate("/digital")}
             className={`flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl transition-all border shadow-xs ${
               !isTvMode ? `cursor-pointer ${digitalTheme.hover} active:scale-95` : ""
-            } bg-card/60 dark:bg-[#11212D]/80 border-border dark:border-[#4A5C6A]/60 text-foreground dark:text-white`}
-            title="Digital (Clique para abrir Digital)"
+            } bg-card/60 dark:bg-[#11212D]/80 ${getSectorBoxBorderClass("digital")} text-foreground dark:text-white`}
           >
             <div className={`p-1.5 rounded-lg border shrink-0 ${digitalTheme.iconBg}`}>
               <Zap className="h-4 w-4" />
@@ -1024,8 +1036,7 @@ export default function PcpPage() {
             onClick={() => !isTvMode && navigate("/producao")}
             className={`flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl transition-all border shadow-xs ${
               !isTvMode ? `cursor-pointer ${prodTheme.hover} active:scale-95` : ""
-            } bg-card/60 dark:bg-[#11212D]/80 border-border dark:border-[#4A5C6A]/60 text-foreground dark:text-white`}
-            title="Produção (Clique para abrir Produção)"
+            } bg-card/60 dark:bg-[#11212D]/80 ${getSectorBoxBorderClass("producao")} text-foreground dark:text-white`}
           >
             <div className={`p-1.5 rounded-lg border shrink-0 ${prodTheme.iconBg}`}>
               <Factory className="h-4 w-4" />
@@ -1050,8 +1061,7 @@ export default function PcpPage() {
             onClick={() => !isTvMode && navigate("/expedicao")}
             className={`flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl transition-all border shadow-xs ${
               !isTvMode ? `cursor-pointer ${expTheme.hover} active:scale-95` : ""
-            } bg-card/60 dark:bg-[#11212D]/80 border-border dark:border-[#4A5C6A]/60 text-foreground dark:text-white`}
-            title="Expedição (Clique para abrir Expedição)"
+            } bg-card/60 dark:bg-[#11212D]/80 ${getSectorBoxBorderClass("expedicao")} text-foreground dark:text-white`}
           >
             <div className={`p-1.5 rounded-lg border shrink-0 ${expTheme.iconBg}`}>
               <Truck className="h-4 w-4" />
