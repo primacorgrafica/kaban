@@ -836,7 +836,7 @@ function ProductionCardImpl({
             </div>
           )}
           {/* Linha 3: OBS / Motivo da Parada */}
-          {(currentStatus.id === "paralisado" || currentStatus.id === "aguardando_novo_arquivo") ? (
+          {(currentStatus.id === "paralisado" || currentStatus.id === "aguardando_novo_arquivo" || currentStatus.id === "parado") ? (
             order.observacao && order.observacao.trim() ? (
               <div
                 onClick={(e) => {
