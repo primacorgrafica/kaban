@@ -1021,9 +1021,9 @@ export default function EntregasPage() {
                         title="Selecionar todas as entregas"
                       />
                     </TableHead>
-                    <TableHead className="whitespace-nowrap w-[46px]">Flags</TableHead>
-                    <TableHead className="whitespace-nowrap w-[94px]" style={{ width: 94 }}>OS</TableHead>
-                    <TableHead className="whitespace-nowrap w-[155px]">Cliente</TableHead>
+                    <TableHead className="whitespace-nowrap w-[40px]" style={{ width: 40 }}>Flags</TableHead>
+                    <TableHead className="whitespace-nowrap w-[72px]" style={{ width: 72 }}>OS</TableHead>
+                    <TableHead className="whitespace-nowrap w-[165px]" style={{ width: 165 }}>Cliente</TableHead>
                     <TableHead className="whitespace-nowrap min-w-[200px]">Descrição</TableHead>
                     <TableHead className="whitespace-nowrap w-[140px] bg-blue-100 dark:bg-blue-900/30">
                       Status Prod.
@@ -1185,7 +1185,7 @@ export default function EntregasPage() {
                                         title="Clique para ver todas as O.S. agrupadas"
                                       >
                                         <Layers className="h-2.5 w-2.5" />
-                                        {stop.orders.length} OS Fundidas
+                                        {stop.orders.length} OS
                                       </button>
                                     </PopoverTrigger>
                                     <PopoverContent align="start" className="w-72 p-2.5">
