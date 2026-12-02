@@ -1029,7 +1029,7 @@ export default function EntregasPage() {
                       Status Prod.
                     </TableHead>
                     <TableHead className="whitespace-nowrap w-[82px]">Vendedor</TableHead>
-                    <TableHead className="whitespace-nowrap w-[138px]">Data Entrega</TableHead>
+                    <TableHead className="whitespace-nowrap w-[148px]" style={{ width: 148 }}>Data Entrega</TableHead>
                     <TableHead className="whitespace-nowrap w-[150px]">Endereço</TableHead>
                     <TableHead className="whitespace-nowrap w-[100px]">Região</TableHead>
                     <TableHead className="whitespace-nowrap w-[74px]">Tipo</TableHead>
@@ -1257,7 +1257,7 @@ export default function EntregasPage() {
                               key={`${order.id}-${order.entrega_data_limite || "empty"}`}
                               type="datetime-local"
                               className={cn(
-                                "h-7 px-1 text-[11px] w-full min-w-[122px] border-none bg-transparent shadow-none",
+                                "h-7 px-0 text-xs md:text-xs w-full border-none bg-transparent shadow-none",
                                 getDateColorClass(order.entrega_data_limite),
                                 !order.entrega_data_limite && "text-muted-foreground"
                               )}
