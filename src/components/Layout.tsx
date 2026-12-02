@@ -14,6 +14,8 @@ import { CreateOCDialog } from "./CreateOCDialog";
 
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
+import { useMuralAlertas } from "@/hooks/useMuralAlertas";
+import type { StatusSetorKey } from "@/types/mural";
 import { ROLE_LABELS, AppRole } from "@/hooks/usePermissions";
 import { useAvisos, Aviso } from "@/hooks/useAvisos";
 import { NotificationBell } from "./NotificationBell";
@@ -64,6 +66,26 @@ let cachedDeptCounts: Record<string, number> | null = null;
 export function Layout({ children, searchQuery, onSearchChange, onAddOrder, activeCount, archivedCount, sectorName, countsLoading = false, permissions }: LayoutProps) {
   const location = useLocation();
   const { signOut, user, role, isAdmin, authReady, hasModule, canAccessSector, setorVinculado } = useAuth();
+  const { activeStatusBySector } = useMuralAlertas();
+
+  const currentStatusSectorKey: StatusSetorKey | null =
+    location.pathname === "/"
+      ? "pre_impressao"
+      : location.pathname.startsWith("/digital")
+      ? "digital"
+      : location.pathname.startsWith("/producao")
+      ? "producao"
+      : location.pathname.startsWith("/expedicao")
+      ? "expedicao"
+      : null;
+
+  const activeSectorAlert = currentStatusSectorKey ? activeStatusBySector[currentStatusSectorKey] : undefined;
+  const mainSectorAlertBg =
+    activeSectorAlert?.nivel === "vermelho"
+      ? "bg-red-500/[0.08]"
+      : activeSectorAlert?.nivel === "amarelo"
+      ? "bg-amber-400/[0.08]"
+      : "";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     return localStorage.getItem("primacor_sidebar_collapsed") === "true";
@@ -810,7 +832,7 @@ export function Layout({ children, searchQuery, onSearchChange, onAddOrder, acti
             </Button>
           </div>
         </header>
-        <main className="flex-1 overflow-x-clip overflow-y-auto p-2 sm:p-4">{children}</main>
+        <main className={`flex-1 overflow-x-clip overflow-y-auto p-2 sm:p-4 transition-colors duration-300 ${mainSectorAlertBg}`}>{children}</main>
       </div>
 
       {/* Aviso popup */}
