@@ -1006,22 +1006,22 @@ export default function EntregasPage() {
                   Nenhuma entrega encontrada para os filtros aplicados.
                 </div>
               ) : (
-                rowsWithSeparators.map((row) => {
+                rowsWithSeparators.map((row, idx) => {
                   if (row.type === "separator") {
                     return (
                       <div
-                        key={row.key}
+                        key={`mob-sep-${idx}`}
                         className="px-3 py-1.5 rounded-lg bg-muted/80 border border-border font-bold text-xs text-primary flex items-center gap-2"
                       >
-                        {row.icon}
-                        <span>{row.label}</span>
+                        <CalendarIcon className="h-3.5 w-3.5" />
+                        <span>{row.dateLabel}</span>
                       </div>
                     );
                   }
 
                   const stop = row.stop;
-                  const order = stop.primaryOrder;
-                  const statusEntregaKey = (order.status_entrega || "pendente") as StatusEntrega;
+                  const order = stop.mainOrder;
+                  const statusEntregaKey = (order.status_entrega || "pendente") as DeliveryStatus;
                   const statusConfig =
                     DELIVERY_STATUS_CONFIG[statusEntregaKey] || DELIVERY_STATUS_CONFIG.pendente;
                   const isPriority = Boolean(order.rota_prioridade || order.urgente);
@@ -1057,7 +1057,23 @@ export default function EntregasPage() {
                             size="icon"
                             variant="ghost"
                             className="h-7 w-7"
-                            onClick={() => handleTogglePriority(order.id, isPriority, stop.allOrderIds)}
+                            onClick={async () => {
+                              const nextPriority = !isPriority;
+                              for (const id of stop.allOrderIds) {
+                                await toggleDeliveryPriority(id, nextPriority);
+                              }
+                              toast.info(
+                                nextPriority
+                                  ? `Demanda #${stop.displayTitle} marcada como prioritária!`
+                                  : "Prioridade removida."
+                              );
+                              const idSet = new Set(stop.allOrderIds);
+                              setAllOrders((prev) =>
+                                prev.map((o) =>
+                                  idSet.has(o.id) ? { ...o, rota_prioridade: nextPriority } : o
+                                )
+                              );
+                            }}
                           >
                             <Star
                               className={cn(

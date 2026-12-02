@@ -57,6 +57,7 @@ interface ExpedicaoEntry {
   display_time?: string;
   urgente?: boolean;
   os_anterior?: string | null;
+  related_orders_count?: number;
   status_entrega?: string | null;
   entregue_para?: string | null;
   setor_status?: string | null;
@@ -430,7 +431,7 @@ export default function PcpPage() {
       .select("id, titulo, cliente, descricao, vendedor, status, setor, setor_status, urgente, urgente_impressao, urgente_acabamento, urgente_expedicao, tipo_trabalho, os_anterior, observacao")
       .in("id", Array.from(ids));
 
-    const map = new Map<string, { titulo: string; cliente: string; descricao: string; vendedor: string | null; urgente?: boolean; os_anterior?: string | null }>();
+    const map = new Map<string, { titulo: string; cliente: string; descricao: string; vendedor: string | null; urgente?: boolean; os_anterior?: string | null; related_orders_count?: number }>();
     const stateMap = new Map<string, any>();
     (ordersData || []).forEach((o: any) => {
       const isUrg = !!(o.urgente || o.urgente_impressao || o.urgente_acabamento || o.urgente_expedicao);

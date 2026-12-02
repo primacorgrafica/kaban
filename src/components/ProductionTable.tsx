@@ -502,14 +502,23 @@ export function ProductionTable({
                 {(activeSupplies.length > 0 || cleanProcs.length > 0 || (departmentContext === "producao" && onSendToInspecao)) && (
                   <div className="flex items-center justify-between gap-2 flex-wrap pt-1" onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center gap-1 flex-wrap">
-                      {activeSupplies.map((s) => (
-                        <span
-                          key={s.id}
-                          className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded border ${getSpecialSupplyBadgeClasses(order.processos || [], s.id)}`}
-                        >
-                          {s.label}
-                        </span>
-                      ))}
+                      {activeSupplies.map((s) => {
+                        const details = getSpecialSupplyDetails(order.processos || [], s.id);
+                        const { badge } = getSpecialSupplyBadgeClasses(
+                          s.id,
+                          details.sent,
+                          details.comprasStatus,
+                          details.operationalState
+                        );
+                        return (
+                          <span
+                            key={s.id}
+                            className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded border ${badge}`}
+                          >
+                            {s.label}
+                          </span>
+                        );
+                      })}
                       {cleanProcs.slice(0, 3).map((p) => (
                         <span key={p} className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${getProcessoCor(p)}`}>
                           {p}
