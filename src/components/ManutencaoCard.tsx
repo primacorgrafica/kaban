@@ -217,6 +217,16 @@ export function ManutencaoCard({
             {order.descricao}
           </p>
 
+          {/* Motivo da Parada (coluna PARADO) */}
+          {order.setor_status === "parado" && order.observacao && (
+            <div className="mt-1.5 p-2 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] leading-snug">
+              <span className="font-bold uppercase text-[9px] tracking-wider block text-amber-400 mb-0.5">
+                Motivo da Parada
+              </span>
+              <span className="font-medium break-words">{order.observacao}</span>
+            </div>
+          )}
+
           {/* Linha 4: Fornecedor */}
           {(order as any).fornecedor_manut && (
             <div className="flex items-center gap-2 mt-1 text-[10px] text-muted-foreground/70">
