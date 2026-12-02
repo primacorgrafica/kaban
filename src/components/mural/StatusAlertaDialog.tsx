@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -33,6 +33,8 @@ import {
   StatusAlertaNivel,
   StatusPrazoTipo,
   StatusSetorKey,
+  buildStatusAlertaMessage,
+  buildStatusAlertaTitle,
 } from "@/types/mural";
 import { AlertTriangle, Clock, Calendar, Hand } from "lucide-react";
 
@@ -40,19 +42,26 @@ interface StatusAlertaDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   activeStatusBySector: Partial<Record<StatusSetorKey, ParsedStatusAlerta>>;
+  statusToEdit?: ParsedStatusAlerta | null;
   onSubmit: (params: {
     setor: StatusSetorKey;
     nivel: StatusAlertaNivel;
     motivo: string;
     expiresAt: string | null;
   }) => Promise<{ success: boolean }>;
+  onUpdate?: (
+    id: string,
+    updates: { titulo: string; mensagem: string; tipo: "urgente" | "importante" }
+  ) => Promise<{ success: boolean }>;
 }
 
 export function StatusAlertaDialog({
   open,
   onOpenChange,
   activeStatusBySector,
+  statusToEdit,
   onSubmit,
+  onUpdate,
 }: StatusAlertaDialogProps) {
   const [setor, setSetor] = useState<StatusSetorKey>("producao");
   const [nivel, setNivel] = useState<StatusAlertaNivel>("amarelo");
@@ -61,6 +70,20 @@ export function StatusAlertaDialog({
   const [prazoValor, setPrazoValor] = useState("4");
   const [saving, setSaving] = useState(false);
   const [confirmReplaceOpen, setConfirmReplaceOpen] = useState(false);
+
+  useEffect(() => {
+    if (open && statusToEdit) {
+      setSetor(statusToEdit.setor);
+      setNivel(statusToEdit.nivel);
+      setMotivo(statusToEdit.motivo);
+      setPrazoTipo(statusToEdit.expiresAt ? "horas" : "manual");
+      setPrazoValor("4");
+    } else if (open && !statusToEdit) {
+      setMotivo("");
+      setPrazoTipo("horas");
+      setPrazoValor("4");
+    }
+  }, [open, statusToEdit]);
 
   const computeExpiresAt = (): string | null => {
     if (prazoTipo === "manual") return null;
@@ -78,6 +101,18 @@ export function StatusAlertaDialog({
     setSaving(true);
     try {
       const expiresAt = computeExpiresAt();
+      if (statusToEdit && onUpdate) {
+        const res = await onUpdate(statusToEdit.alerta.id, {
+          titulo: buildStatusAlertaTitle(setor, nivel, expiresAt),
+          mensagem: buildStatusAlertaMessage(setor, motivo.trim()),
+          tipo: nivel === "vermelho" ? "urgente" : "importante",
+        });
+        if (res.success) {
+          onOpenChange(false);
+        }
+        return;
+      }
+
       const res = await onSubmit({
         setor,
         nivel,
@@ -100,7 +135,7 @@ export function StatusAlertaDialog({
     if (!motivo.trim()) return;
 
     const existing = activeStatusBySector[setor];
-    if (existing) {
+    if (existing && (!statusToEdit || existing.alerta.id !== statusToEdit.alerta.id)) {
       setConfirmReplaceOpen(true);
       return;
     }
@@ -118,7 +153,7 @@ export function StatusAlertaDialog({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base font-bold">
               <AlertTriangle className="h-4 w-4 text-amber-500" />
-              Alerta de Status
+              {statusToEdit ? "Editar Alerta de Status" : "Alerta de Status"}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
               Sinalize visualmente restrições ou situações críticas nos indicadores do Painel.
@@ -271,7 +306,11 @@ export function StatusAlertaDialog({
                 Cancelar
               </Button>
               <Button type="submit" size="sm" disabled={saving || !motivo.trim()}>
-                {saving ? "Publicando..." : "Publicar Alerta de Status"}
+                {saving
+                  ? "Salvando..."
+                  : statusToEdit
+                  ? "Salvar Alterações"
+                  : "Publicar Alerta de Status"}
               </Button>
             </DialogFooter>
           </form>

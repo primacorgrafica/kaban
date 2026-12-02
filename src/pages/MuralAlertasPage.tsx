@@ -3,7 +3,7 @@ import { Layout } from "@/components/Layout";
 import { useOrders } from "@/hooks/useOrders";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useMuralAlertas } from "@/hooks/useMuralAlertas";
-import { MuralAlerta, MuralAlertaInput } from "@/types/mural";
+import { MuralAlerta, MuralAlertaInput, ParsedStatusAlerta, parseStatusAlerta } from "@/types/mural";
 import { MuralAlertaDialog } from "@/components/mural/MuralAlertaDialog";
 import { StatusAlertaDialog } from "@/components/mural/StatusAlertaDialog";
 import { Button } from "@/components/ui/button";
@@ -62,6 +62,7 @@ export default function MuralAlertasPage() {
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+  const [statusToEdit, setStatusToEdit] = useState<ParsedStatusAlerta | null>(null);
   const [alertaToEdit, setAlertaToEdit] = useState<MuralAlerta | null>(null);
   const [deleteAlertId, setDeleteAlertId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -86,6 +87,12 @@ export default function MuralAlertasPage() {
   };
 
   const handleOpenEdit = (alerta: MuralAlerta) => {
+    const parsedStatus = parseStatusAlerta(alerta);
+    if (parsedStatus) {
+      setStatusToEdit(parsedStatus);
+      setStatusDialogOpen(true);
+      return;
+    }
     setAlertaToEdit(alerta);
     setDialogOpen(true);
   };
@@ -156,7 +163,10 @@ export default function MuralAlertasPage() {
 
             {canManageStatusAlert && (
               <Button
-                onClick={() => setStatusDialogOpen(true)}
+                onClick={() => {
+                  setStatusToEdit(null);
+                  setStatusDialogOpen(true);
+                }}
                 size="sm"
                 variant="outline"
                 className="border-amber-500/50 text-amber-400 hover:bg-amber-500/10 text-xs h-9 rounded-xl font-bold gap-1.5"
@@ -423,9 +433,14 @@ export default function MuralAlertasPage() {
       {canManageStatusAlert && (
         <StatusAlertaDialog
           open={statusDialogOpen}
-          onOpenChange={setStatusDialogOpen}
+          onOpenChange={(open) => {
+            setStatusDialogOpen(open);
+            if (!open) setStatusToEdit(null);
+          }}
           activeStatusBySector={activeStatusBySector}
+          statusToEdit={statusToEdit}
           onSubmit={criarStatusAlerta}
+          onUpdate={editarAlerta}
         />
       )}
 
