@@ -209,10 +209,6 @@ export function DriverManagementPanel({
       toast.error("Informe o nome do entregador.");
       return;
     }
-    if (!formSobrenome.trim()) {
-      toast.error("Informe o sobrenome do entregador.");
-      return;
-    }
     if (formVehicles.length === 0) {
       toast.error("Adicione pelo menos 1 veículo para o entregador.");
       return;
@@ -273,7 +269,7 @@ export function DriverManagementPanel({
         id: editingId || undefined,
         user_id: effectiveUserId,
         nome_completo: formNome.trim(),
-        sobrenome: formSobrenome.trim(),
+        sobrenome: formSobrenome.trim() || null,
         telefone: formTelefone.trim() || null,
         documento_identificacao: formDocumento.trim(),
         categoria_veiculo: getPrimaryDbCategoria(normalizedVehicles),
@@ -693,7 +689,7 @@ export function DriverManagementPanel({
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <Label className="text-xs font-semibold">Sobrenome *</Label>
+                <Label className="text-xs">Sobrenome</Label>
                 <Input
                   required
                   disabled={!canManage}
