@@ -96,6 +96,21 @@ export function getPrimaryDbCategoria(vehicles: DriverVehicleItem[]): VeiculoCat
   return hasFourWheels ? "carro" : "moto";
 }
 
+export function formatDriverVehiclesBadgesText(driver?: {
+  categoria_veiculo?: string | null;
+  modelo_veiculo?: string | null;
+  placa_veiculo?: string | null;
+  observacoes?: string | null;
+} | null): string {
+  const vehicles = parseDriverVehicles(driver);
+  const parts = vehicles.map((v) => {
+    const info = DRIVER_VEHICLE_TYPES.find((t) => t.id === v.tipo);
+    const label = v.modelo ? `${info?.emoji || "🚚"} ${v.modelo}` : `${info?.emoji || "🚚"} ${info?.label || v.tipo}`;
+    return label;
+  });
+  return parts.join(" • ");
+}
+
 export const EXPEDICAO_AREAS = [
   { id: "gestao_entregas", label: "Gestão de Entregas", path: "/entregas" },
   { id: "rotas", label: "Rotas", path: "/expedicao/rotas" },

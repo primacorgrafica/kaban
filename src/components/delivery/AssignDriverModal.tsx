@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { getEntregadoresList, assignDriverToOrder } from "@/lib/deliveryService";
-import type { Entregador, DeliveryStatus } from "@/types/delivery";
+import { formatDriverVehiclesBadgesText, type Entregador, type DeliveryStatus } from "@/types/delivery";
 import type { Order } from "@/types/order";
 import { Bike, UserX, AlertCircle } from "lucide-react";
 import { DeliveryCompletedDetailsModal } from "./DeliveryCompletedDetailsModal";
@@ -158,14 +158,17 @@ export function AssignDriverModal({ order, open, onOpenChange, onSuccess }: Assi
                 <SelectItem value="none" className="text-muted-foreground">
                   (Nenhum / Desatribuído)
                 </SelectItem>
-                {entregadores.map((d) => (
-                  <SelectItem
-                    key={d.id}
-                    value={d.user_id || d.id}
-                  >
-                    {d.nome_completo}{d.sobrenome ? ` ${d.sobrenome}` : ""} {d.placa_veiculo ? `• ${d.placa_veiculo}` : ""}
-                  </SelectItem>
-                ))}
+                {entregadores.map((d) => {
+                  const vehSummary = formatDriverVehiclesBadgesText(d);
+                  return (
+                    <SelectItem
+                      key={d.id}
+                      value={d.user_id || d.id}
+                    >
+                      {d.nome_completo}{d.sobrenome ? ` ${d.sobrenome}` : ""}{vehSummary ? ` (${vehSummary})` : ""}
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
             {entregadores.length === 0 && !loading && (
