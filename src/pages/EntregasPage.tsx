@@ -1392,7 +1392,8 @@ export default function EntregasPage() {
                       Status Prod.
                     </TableHead>
                     <TableHead className="whitespace-nowrap w-[82px]">Vendedor</TableHead>
-                    <TableHead className="whitespace-nowrap w-[148px]" style={{ width: 148 }}>Data Entrega</TableHead>
+                    <TableHead className="whitespace-nowrap w-[112px]" style={{ width: 112 }}>Data Entrega</TableHead>
+                    <TableHead className="whitespace-nowrap w-[74px]" style={{ width: 74 }}>Hora</TableHead>
                     <TableHead className="whitespace-nowrap w-[150px]">Endereço</TableHead>
                     <TableHead className="whitespace-nowrap w-[100px]">Região</TableHead>
                     <TableHead className="whitespace-nowrap w-[74px]">Tipo</TableHead>
@@ -1404,7 +1405,7 @@ export default function EntregasPage() {
                 <TableBody>
                   {rowsWithSeparators.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={14} className="text-center text-muted-foreground py-10">
+                      <TableCell colSpan={15} className="text-center text-muted-foreground py-10">
                         Nenhuma entrega encontrada para os filtros aplicados.
                       </TableCell>
                     </TableRow>
@@ -1414,7 +1415,7 @@ export default function EntregasPage() {
                         return (
                           <TableRow key={`sep-${idx}`} className="hover:bg-transparent">
                             <TableCell
-                              colSpan={14}
+                              colSpan={15}
                               className="h-6 bg-muted/40 border-t border-b text-xs text-muted-foreground font-semibold px-3"
                             >
                               {row.dateLabel}
@@ -1617,8 +1618,8 @@ export default function EntregasPage() {
                           {/* 8. Data Entrega */}
                           <TableCell className="whitespace-nowrap">
                             <Input
-                              key={`${order.id}-${order.entrega_data_limite || "empty"}`}
-                              type="datetime-local"
+                              key={`date-${order.id}-${order.entrega_data_limite || "empty"}`}
+                              type="date"
                               className={cn(
                                 "h-7 px-0 text-xs md:text-xs w-full border-none bg-transparent shadow-none",
                                 getDateColorClass(order.entrega_data_limite),
@@ -1626,15 +1627,57 @@ export default function EntregasPage() {
                               )}
                               defaultValue={
                                 order.entrega_data_limite
-                                  ? format(parseISO(order.entrega_data_limite), "yyyy-MM-dd'T'HH:mm")
+                                  ? format(parseISO(order.entrega_data_limite), "yyyy-MM-dd")
                                   : ""
                               }
                               onBlur={(e) => {
                                 if (e.target.value) {
-                                  void handleDateChange(order.id, new Date(e.target.value), stop.allOrderIds);
+                                  const [y, m, d] = e.target.value.split("-").map(Number);
+                                  const prev = order.entrega_data_limite ? parseISO(order.entrega_data_limite) : null;
+                                  const next = new Date(
+                                    y,
+                                    m - 1,
+                                    d,
+                                    prev ? prev.getHours() : 18,
+                                    prev ? prev.getMinutes() : 0,
+                                    0
+                                  );
+                                  void handleDateChange(order.id, next, stop.allOrderIds);
                                 } else {
                                   void handleDateChange(order.id, undefined, stop.allOrderIds);
                                 }
+                              }}
+                            />
+                          </TableCell>
+
+                          {/* 8.5 Hora Entrega */}
+                          <TableCell className="whitespace-nowrap">
+                            <Input
+                              key={`time-${order.id}-${order.entrega_data_limite || "empty"}`}
+                              type="time"
+                              className={cn(
+                                "h-7 px-0 text-xs md:text-xs font-mono w-full border-none bg-transparent shadow-none",
+                                getDateColorClass(order.entrega_data_limite),
+                                !order.entrega_data_limite && "text-muted-foreground"
+                              )}
+                              defaultValue={
+                                order.entrega_data_limite
+                                  ? format(parseISO(order.entrega_data_limite), "HH:mm")
+                                  : ""
+                              }
+                              onBlur={(e) => {
+                                if (!e.target.value) return;
+                                const [hh, mm] = e.target.value.split(":").map(Number);
+                                const base = order.entrega_data_limite ? parseISO(order.entrega_data_limite) : new Date();
+                                const next = new Date(
+                                  base.getFullYear(),
+                                  base.getMonth(),
+                                  base.getDate(),
+                                  hh || 0,
+                                  mm || 0,
+                                  0
+                                );
+                                void handleDateChange(order.id, next, stop.allOrderIds);
                               }}
                             />
                           </TableCell>

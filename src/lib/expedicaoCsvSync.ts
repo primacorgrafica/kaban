@@ -48,24 +48,33 @@ function parseCsvLine(line: string, sep: string): string[] {
 }
 
 /**
- * Converte string de data DD/MM/YYYY ou YYYY-MM-DD para ISO.
+ * Converte string de data DD/MM/YYYY ou YYYY-MM-DD (com hora opcional em `raw` ou `timeRaw`) para ISO.
+ * Preserva 00:00 quando explicitamente informado; usa 18:00 somente se nenhum horário for informado.
  */
-function parseDateToIso(raw?: string | null): string | null {
+function parseDateToIso(raw?: string | null, timeRaw?: string | null): string | null {
   const s = (raw || "").trim();
   if (!s) return null;
 
-  // DD/MM/YYYY (com ou sem hora)
-  const brMatch = s.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/);
+  const tMatch = (timeRaw || "").trim().match(/^(\d{1,2}):(\d{2})/);
+  const explicitHh = tMatch ? tMatch[1].padStart(2, "0") : null;
+  const explicitMin = tMatch ? tMatch[2] : null;
+
+  // DD/MM/YYYY (com ou sem hora após espaço ou '-')
+  const brMatch = s.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:[\s-]+(\d{1,2}):(\d{2}))?/);
   if (brMatch) {
-    const [, dd, mm, yyyy, hh = "18", min = "00"] = brMatch;
+    const [, dd, mm, yyyy, rawHh, rawMin] = brMatch;
+    const hh = explicitHh ?? (rawHh ? rawHh.padStart(2, "0") : "18");
+    const min = explicitMin ?? rawMin ?? "00";
     const d = new Date(`${yyyy}-${mm}-${dd}T${hh}:${min}:00`);
     if (!isNaN(d.getTime())) return d.toISOString();
   }
 
   // YYYY-MM-DD
-  const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[\sT-]+(\d{1,2}):(\d{2}))?/);
   if (isoMatch) {
-    const d = new Date(`${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}T18:00:00`);
+    const hh = explicitHh ?? (isoMatch[4] ? isoMatch[4].padStart(2, "0") : "18");
+    const min = explicitMin ?? isoMatch[5] ?? "00";
+    const d = new Date(`${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}T${hh}:${min}:00`);
     if (!isNaN(d.getTime())) return d.toISOString();
   }
 
@@ -261,9 +270,11 @@ export async function syncExpedicaoCsvFromSharePoint(
       );
 
     const idxOs = findCol(["nro os", "numero os", "os", "pedido", "nro"]);
-    const idxDataPosicao = findCol(["dt.posicao", "dt posicao", "data posicao"]);
-    const idxPosicao = findCol(["posicao", "etapa", "status"], ["dt", "data"]);
-    const idxPrevisao = findCol(["previsao", "data entrega", "entrega"]);
+    const idxHorarioPosicao = findCol(["horario de dt", "horario dt", "hora dt", "horario posicao"]);
+    const idxDataPosicao = findCol(["dt.posicao", "dt posicao", "data posicao"], ["horario", "hora"]);
+    const idxPosicao = findCol(["posicao", "etapa", "status"], ["dt", "data", "horario", "hora"]);
+    const idxHorarioPrevisao = findCol(["horario de previsao", "horario previsao", "hora previsao", "hora entrega"]);
+    const idxPrevisao = findCol(["previsao", "data entrega", "entrega"], ["horario", "hora"]);
     const idxEndereco = findCol(["endereco", "logradouro"]);
 
     if (idxOs === -1) {
@@ -333,15 +344,19 @@ export async function syncExpedicaoCsvFromSharePoint(
 
       const pos = idxPosicao !== -1 ? (cols[idxPosicao] || "").trim() : "";
       const dtPos = idxDataPosicao !== -1 ? (cols[idxDataPosicao] || "").trim() : "";
+      const horaPos = idxHorarioPosicao !== -1 ? (cols[idxHorarioPosicao] || "").trim() : "";
       const prevStr = idxPrevisao !== -1 ? (cols[idxPrevisao] || "").trim() : "";
+      const horaPrev = idxHorarioPrevisao !== -1 ? (cols[idxHorarioPrevisao] || "").trim() : "";
       const addr = idxEndereco !== -1 ? (cols[idxEndereco] || "").trim() : "";
-      const isoDate = parseDateToIso(prevStr);
+      const fullDtPos = dtPos && horaPos ? `${dtPos} ${horaPos}` : dtPos;
+      const fullPrevStr = prevStr && horaPrev ? `${prevStr} ${horaPrev}` : prevStr;
+      const isoDate = parseDateToIso(prevStr, horaPrev);
 
       for (const matchedOrder of matchedList) {
         cacheEntries[matchedOrder.id] = {
           posicaoAtual: pos || null,
-          dataPosicao: dtPos || null,
-          previsaoCliente: prevStr || null,
+          dataPosicao: fullDtPos || null,
+          previsaoCliente: fullPrevStr || null,
           updatedAt: nowIso,
         };
         cacheEntries[cleanOs] = cacheEntries[matchedOrder.id];
@@ -352,20 +367,22 @@ export async function syncExpedicaoCsvFromSharePoint(
         if (pos && pos !== (matchedOrder.posicao_atual || "")) {
           extraUpdates.posicao_atual = pos;
         }
-        if (dtPos && dtPos !== (matchedOrder.data_posicao || "")) {
-          extraUpdates.data_posicao = dtPos;
+        if (fullDtPos && fullDtPos !== (matchedOrder.data_posicao || "")) {
+          extraUpdates.data_posicao = fullDtPos;
         }
-        if (prevStr && prevStr !== (matchedOrder.previsao_cliente || "")) {
-          extraUpdates.previsao_cliente = prevStr;
+        if (fullPrevStr && fullPrevStr !== (matchedOrder.previsao_cliente || "")) {
+          extraUpdates.previsao_cliente = fullPrevStr;
         }
 
-        // Atualiza entrega_data_limite se estiver vazia OU se a data no CSV for diferente da atual
-        const currentIsoDay = matchedOrder.entrega_data_limite
-          ? String(matchedOrder.entrega_data_limite).slice(0, 10)
-          : "";
-        const newIsoDay = isoDate ? isoDate.slice(0, 10) : "";
+        // Atualiza entrega_data_limite se estiver vazia OU se a data/hora (até o minuto) no CSV divergir da atual
+        const currentMs = matchedOrder.entrega_data_limite
+          ? new Date(matchedOrder.entrega_data_limite).getTime()
+          : NaN;
+        const newMs = isoDate ? new Date(isoDate).getTime() : NaN;
+        const currentMinute = Number.isFinite(currentMs) ? Math.floor(currentMs / 60000) : null;
+        const newMinute = Number.isFinite(newMs) ? Math.floor(newMs / 60000) : null;
 
-        if (isoDate && (!matchedOrder.entrega_data_limite || currentIsoDay !== newIsoDay)) {
+        if (isoDate && (currentMinute === null || currentMinute !== newMinute)) {
           deliveryUpdates.entrega_data_limite = isoDate;
         }
 

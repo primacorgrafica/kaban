@@ -69,8 +69,8 @@ function parseFlexiblePcpDate(raw?: string | null): { date: Date; hasExplicitTim
   const s = (raw || "").trim();
   if (!s) return null;
 
-  // Formato brasileiro DD/MM/YYYY (com ou sem hora)
-  const brMatch = s.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/);
+  // Formato brasileiro DD/MM/YYYY (com ou sem hora após espaço ou '-')
+  const brMatch = s.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:[\s-]+(\d{1,2}):(\d{2}))?/);
   if (brMatch) {
     const [, dd, mm, yyyy, hh, min] = brMatch;
     const d = new Date(
