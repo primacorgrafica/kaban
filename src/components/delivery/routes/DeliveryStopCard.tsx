@@ -135,11 +135,6 @@ export function DeliveryStopCard({
                 {stop.orders.length} O.S. agrupadas
               </span>
             )}
-            {proofBadge && (
-              <Badge variant="outline" className={`mt-0.5 w-fit text-[9px] px-1.5 py-0 font-bold ${proofBadge.badgeClass}`}>
-                {proofBadge.label}
-              </Badge>
-            )}
           </div>
         </div>
 
@@ -187,6 +182,15 @@ export function DeliveryStopCard({
           )}
         </div>
       </div>
+
+      {proofBadge && (
+        <Badge
+          variant="outline"
+          className={`w-fit whitespace-nowrap text-[10px] px-2 py-0.5 font-bold ${proofBadge.badgeClass}`}
+        >
+          {proofBadge.label}
+        </Badge>
+      )}
 
       {/* LISTA DE O.S. INCLUÍDAS NA PARADA */}
       <div className="flex flex-col gap-1 bg-muted/30 p-2 rounded-lg border border-border/40 text-xs">

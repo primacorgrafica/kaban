@@ -1259,7 +1259,7 @@ export default function EntregadorPage() {
                         {(() => {
                           const pBadge = getProofRouteBadge(ord);
                           return pBadge ? (
-                            <Badge variant="outline" className={cn("text-[9px] px-1.5 py-0 font-bold shrink-0", pBadge.badgeClass)}>
+                            <Badge variant="outline" className={cn("text-[9px] px-1.5 py-0 font-bold shrink-0 whitespace-nowrap", pBadge.badgeClass)}>
                               {pBadge.label}
                             </Badge>
                           ) : null;
