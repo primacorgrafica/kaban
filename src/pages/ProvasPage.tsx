@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Layout } from "@/components/Layout";
 import { useAuth } from "@/hooks/useAuth";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -102,6 +102,9 @@ export default function ProvasPage() {
   const [entregadores, setEntregadores] = useState<Entregador[]>([]);
   const [regionaisCache, setRegionaisCache] = useState<RegionalWithCount[]>([]);
   const [activeLocalidades, setActiveLocalidades] = useState<any[]>([]);
+  const activeLocalidadesRef = useRef<any[]>([]);
+  const autoMatchedRegionIdsRef = useRef<Set<string>>(new Set());
+  const realtimeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [selectedOrderForDriver, setSelectedOrderForDriver] = useState<Order | null>(null);
 
   // Modal + Nova Prova
@@ -124,8 +127,10 @@ export default function ProvasPage() {
     });
   }, []);
 
-  const fetchProvas = useCallback(async () => {
-    setLoading(true);
+  const fetchProvas = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     const { data } = await supabase
       .from("orders")
       .select("*")
@@ -134,15 +139,17 @@ export default function ProvasPage() {
 
     if (data) {
       const onlyProofs = (data as unknown as Order[]).filter((o) => isProofDeliveryOrder(o));
+      const locs = activeLocalidadesRef.current;
 
-      // Auto-detecção de região caso ainda não possua
-      if (activeLocalidades.length > 0) {
+      // Auto-detecção de região caso ainda não possua (máximo 1x por O.S. na sessão)
+      if (locs.length > 0) {
         for (const ord of onlyProofs) {
-          if (!ord.regiao && !ord.arquivado) {
+          if (!ord.regiao && !ord.arquivado && !autoMatchedRegionIdsRef.current.has(ord.id)) {
             const rawAddr = ord.entrega_endereco || ord.endereco_entrega;
             if (rawAddr) {
-              const matched = matchRegionAndLocalityFromAddress(rawAddr, activeLocalidades);
+              const matched = matchRegionAndLocalityFromAddress(rawAddr, locs);
               if (matched.regionalNome) {
+                autoMatchedRegionIdsRef.current.add(ord.id);
                 ord.regiao = matched.regionalNome;
                 ord.regional_id = matched.regionalId;
                 ord.localidade_id = matched.localidadeId;
@@ -159,8 +166,10 @@ export default function ProvasPage() {
 
       setProofOrders(onlyProofs);
     }
-    setLoading(false);
-  }, [activeLocalidades]);
+    if (!silent) {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!authReady || !user) return;
@@ -169,18 +178,29 @@ export default function ProvasPage() {
       if (res.data) setRegionaisCache(res.data);
     });
     void fetchAllActiveLocalidadesForMatching().then((locs) => {
-      if (locs) setActiveLocalidades(locs);
+      if (locs) {
+        activeLocalidadesRef.current = locs;
+        setActiveLocalidades(locs);
+      }
     });
     void fetchProvas();
 
     const channel = supabase
       .channel("provas-realtime")
       .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => {
-        void fetchProvas();
+        if (realtimeTimerRef.current) {
+          clearTimeout(realtimeTimerRef.current);
+        }
+        realtimeTimerRef.current = setTimeout(() => {
+          void fetchProvas(true);
+        }, 1500);
       })
       .subscribe();
 
     return () => {
+      if (realtimeTimerRef.current) {
+        clearTimeout(realtimeTimerRef.current);
+      }
       void supabase.removeChannel(channel);
     };
   }, [authReady, user, fetchProvas, reloadEntregadores]);
