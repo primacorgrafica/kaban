@@ -496,19 +496,19 @@ export default function ProvasPage() {
 
         {/* Tabela Desktop (md+) */}
         <div className="hidden md:block border rounded-lg overflow-x-auto overflow-y-auto flex-1 scrollbar-light">
-          <Table className="table-fixed w-full min-w-[1160px]">
+          <Table className="table-fixed w-full min-w-[1400px]">
             <TableHeader>
               <TableRow className="bg-muted/50 [&>th]:px-2.5 [&>th]:py-2 [&>th]:h-9 [&>th]:text-[11px]">
                 <TableHead className="w-[82px]">OS Prova</TableHead>
-                <TableHead className="w-[160px]">Cliente</TableHead>
-                <TableHead className="w-[220px]">Descrição</TableHead>
-                <TableHead className="w-[140px]">Etapa (Ida/Volta)</TableHead>
-                <TableHead className="min-w-[200px]">Endereço da Prova</TableHead>
-                <TableHead className="w-[100px]">Região</TableHead>
-                <TableHead className="w-[74px]">Tipo</TableHead>
+                <TableHead className="w-[145px]">Cliente</TableHead>
+                <TableHead className="w-[195px]">Descrição</TableHead>
+                <TableHead className="w-[135px]">Etapa (Ida/Volta)</TableHead>
+                <TableHead className="min-w-[240px]">Endereço da Prova</TableHead>
+                <TableHead className="w-[110px]">Região</TableHead>
+                <TableHead className="w-[78px]">Tipo</TableHead>
                 <TableHead className="w-[125px]">Entregador</TableHead>
-                <TableHead className="w-[84px]">Rota</TableHead>
-                <TableHead className="w-[165px] text-right">Ações</TableHead>
+                <TableHead className="w-[96px]">Rota</TableHead>
+                <TableHead className="w-[215px] text-right">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -590,7 +590,7 @@ export default function ProvasPage() {
                           <DropdownMenuTrigger asChild>
                             <button
                               type="button"
-                              className="flex items-center gap-1 px-2 py-0.5 rounded border border-border bg-card hover:bg-muted text-xs font-medium cursor-pointer"
+                              className="flex items-center gap-1 px-2 py-0.5 rounded border border-border bg-card hover:bg-muted text-xs font-medium cursor-pointer whitespace-nowrap"
                             >
                               {order.rota_numero ? (
                                 <span className="text-primary font-bold">
