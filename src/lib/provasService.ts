@@ -179,7 +179,6 @@ export async function createProvaDelivery(params: {
       tipo_entrega: ["gestao_prova", "prova_digital", veiculoTag],
       entrega_data_limite: params.dataLimite || null,
       parent_order_id: params.parentOrderId || null,
-      is_prova_entrega: true,
       prova_digital: true,
       status_entrega: "pendente",
       setor: "provas",
