@@ -1633,7 +1633,7 @@ export default function PcpPage() {
                     <th className="py-1.5 px-1 text-left truncate">CLIENTE</th>
                     <th className="py-1.5 px-1 text-left truncate">DESCRIÇÃO</th>
                     <th className="py-1.5 px-1 text-left truncate text-white dark:text-white">VENDEDOR</th>
-                    <th className="py-1.5 pr-2 text-right truncate text-white dark:text-white">ENTREGA</th>
+                    <th className="py-1.5 pr-2 text-right truncate text-white dark:text-white">HORA</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/20">
