@@ -46,6 +46,7 @@ import {
   saveEntregador,
   toggleEntregadorAtivo,
   inactivateEntregador,
+  createDriverLoginAccount,
 } from "@/lib/deliveryService";
 import {
   VEICULO_CATEGORIAS,
@@ -102,6 +103,9 @@ export function DriverManagementPanel({
   const [formPlaca, setFormPlaca] = useState("");
   const [formObservacoes, setFormObservacoes] = useState("");
   const [formAtivo, setFormAtivo] = useState(true);
+  const [loginMode, setLoginMode] = useState<"create" | "none" | "existing">("create");
+  const [formLoginEmail, setFormLoginEmail] = useState("");
+  const [formLoginPassword, setFormLoginPassword] = useState("");
 
   const loadData = async () => {
     setLoading(true);
@@ -144,6 +148,9 @@ export function DriverManagementPanel({
     setFormPlaca("");
     setFormObservacoes("");
     setFormAtivo(true);
+    setLoginMode("create");
+    setFormLoginEmail("");
+    setFormLoginPassword("");
   };
 
   const startEdit = (driver: Entregador) => {
@@ -160,6 +167,9 @@ export function DriverManagementPanel({
     setFormPlaca(driver.placa_veiculo || "");
     setFormObservacoes(driver.observacoes || "");
     setFormAtivo(driver.ativo);
+    setLoginMode(driver.user_id ? "existing" : "none");
+    setFormLoginEmail("");
+    setFormLoginPassword("");
   };
 
   const handleSelectProfile = (userId: string) => {
@@ -205,11 +215,38 @@ export function DriverManagementPanel({
       return;
     }
 
+    if (!formUserId && loginMode === "create") {
+      if (!formLoginEmail.trim() || !formLoginEmail.includes("@")) {
+        toast.error("Informe um e-mail válido para criar o login do entregador (ou selecione 'Sem Login').");
+        return;
+      }
+      if (!formLoginPassword || formLoginPassword.length < 6) {
+        toast.error("Informe uma senha de pelo menos 6 caracteres para o login do entregador.");
+        return;
+      }
+    }
+
     setSaving(true);
     try {
+      let effectiveUserId: string | null = formUserId || null;
+
+      if (!effectiveUserId && loginMode === "create") {
+        const fullName = `${formNome.trim()} ${formSobrenome.trim()}`.trim();
+        const loginRes = await createDriverLoginAccount({
+          nomeCompleto: fullName,
+          email: formLoginEmail.trim(),
+          password: formLoginPassword,
+        });
+        if (!loginRes.success || !loginRes.userId) {
+          toast.error(`Erro ao criar login do entregador: ${loginRes.error || "Erro desconhecido"}`);
+          return;
+        }
+        effectiveUserId = loginRes.userId;
+      }
+
       const res = await saveEntregador({
         id: editingId || undefined,
-        user_id: formUserId || null,
+        user_id: effectiveUserId,
         nome_completo: formNome.trim(),
         sobrenome: formSobrenome.trim(),
         telefone: formTelefone.trim() || null,
@@ -725,32 +762,132 @@ export function DriverManagementPanel({
               />
             </div>
 
-            {/* Vínculo opcional com usuário (preparado para login na Fase 5) */}
-            <div className="flex flex-col gap-1 pt-1 border-t border-border/50">
-              <Label className="text-xs">Vincular Login do Sistema (opcional · Fase 5)</Label>
-              <Select
-                disabled={!canManage}
-                value={formUserId || "manual"}
-                onValueChange={(val) => {
-                  if (val === "manual") {
-                    setFormUserId("");
-                  } else {
-                    handleSelectProfile(val);
-                  }
-                }}
-              >
-                <SelectTrigger className="h-8 text-xs bg-background">
-                  <SelectValue placeholder="Sem vínculo de login no momento" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="manual">Sem login vinculado (criar acesso depois)</SelectItem>
-                  {profiles.map((p) => (
-                    <SelectItem key={p.user_id} value={p.user_id}>
-                      {p.nome}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            {/* Acesso ao App do Entregador — tudo em 1 etapa */}
+            <div className="flex flex-col gap-2 pt-2 border-t border-border/50">
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-xs font-semibold">Acesso ao App do Entregador</Label>
+                {formUserId && (
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold">
+                    Login vinculado
+                  </span>
+                )}
+              </div>
+
+              {formUserId ? (
+                <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-emerald-500/5 border border-emerald-500/20 text-xs">
+                  <span className="truncate font-medium text-foreground">
+                    Usuário: {profiles.find((p) => p.user_id === formUserId)?.nome || "Vinculado ao sistema"}
+                  </span>
+                  {canManage && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-2 text-[11px] text-muted-foreground hover:text-red-400"
+                      onClick={() => {
+                        setFormUserId("");
+                        setLoginMode("none");
+                      }}
+                    >
+                      Desvincular
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      disabled={!canManage}
+                      onClick={() => setLoginMode("create")}
+                      className={`h-7 px-2 rounded-md text-[11px] font-medium border transition-colors ${
+                        loginMode === "create"
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-background text-muted-foreground border-border hover:text-foreground"
+                      }`}
+                    >
+                      Criar Login Agora
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canManage}
+                      onClick={() => setLoginMode("none")}
+                      className={`h-7 px-2 rounded-md text-[11px] font-medium border transition-colors ${
+                        loginMode === "none"
+                          ? "bg-muted text-foreground border-border font-semibold"
+                          : "bg-background text-muted-foreground border-border hover:text-foreground"
+                      }`}
+                    >
+                      Sem Login
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canManage}
+                      onClick={() => setLoginMode("existing")}
+                      className={`h-7 px-2 rounded-md text-[11px] font-medium border transition-colors ${
+                        loginMode === "existing"
+                          ? "bg-muted text-foreground border-border font-semibold"
+                          : "bg-background text-muted-foreground border-border hover:text-foreground"
+                      }`}
+                    >
+                      Já Tem Login
+                    </button>
+                  </div>
+
+                  {loginMode === "create" && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2.5 rounded-lg bg-muted/20 border border-border/70">
+                      <div className="flex flex-col gap-1">
+                        <Label className="text-[11px]">E-mail de Acesso *</Label>
+                        <Input
+                          disabled={!canManage}
+                          type="email"
+                          placeholder="entregador@primacor.com.br"
+                          value={formLoginEmail}
+                          onChange={(e) => setFormLoginEmail(e.target.value)}
+                          className="h-8 text-xs bg-background"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <Label className="text-[11px]">Senha (mín. 6 dígitos) *</Label>
+                        <Input
+                          disabled={!canManage}
+                          type="password"
+                          placeholder="••••••"
+                          value={formLoginPassword}
+                          onChange={(e) => setFormLoginPassword(e.target.value)}
+                          className="h-8 text-xs bg-background"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {loginMode === "existing" && (
+                    <Select
+                      disabled={!canManage}
+                      value={formUserId || "manual"}
+                      onValueChange={(val) => {
+                        if (val === "manual") {
+                          setFormUserId("");
+                        } else {
+                          handleSelectProfile(val);
+                        }
+                      }}
+                    >
+                      <SelectTrigger className="h-8 text-xs bg-background">
+                        <SelectValue placeholder="Selecione um usuário já cadastrado..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="manual">Selecione um usuário...</SelectItem>
+                        {profiles.map((p) => (
+                          <SelectItem key={p.user_id} value={p.user_id}>
+                            {p.nome}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </>
+              )}
             </div>
 
             {/* Status Ativo */}

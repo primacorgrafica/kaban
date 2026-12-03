@@ -450,6 +450,36 @@ export async function saveEntregador(
 
     let query: any;
     if (entregador.id) {
+      // Se estiver vinculando um user_id que já está em outro registro (ex: stub criado ao criar usuário),
+      // desvincula ou remove o registro duplicado vazio antes para evitar violação de uq_entregadores_user_id.
+      if (payload.user_id) {
+        const { data: conflictRows } = await supabase
+          .from("entregadores" as any)
+          .select("id, documento_identificacao, placa_veiculo")
+          .eq("user_id", payload.user_id)
+          .neq("id", entregador.id);
+
+        if (Array.isArray(conflictRows) && conflictRows.length > 0) {
+          for (const row of conflictRows as any[]) {
+            const isEmptyStub = !row.documento_identificacao && !row.placa_veiculo;
+            if (isEmptyStub) {
+              const { count } = await supabase
+                .from("orders")
+                .select("id", { count: "exact", head: true })
+                .eq("entregador_id", row.id);
+              if (!count || count === 0) {
+                await supabase.from("entregadores" as any).delete().eq("id", row.id);
+                continue;
+              }
+            }
+            await supabase
+              .from("entregadores" as any)
+              .update({ user_id: null, updated_at: new Date().toISOString() })
+              .eq("id", row.id);
+          }
+        }
+      }
+
       query = supabase
         .from("entregadores" as any)
         .update(payload)
@@ -480,6 +510,103 @@ export async function saveEntregador(
   } catch (err: any) {
     return { success: false, error: err.message || "Erro ao salvar cadastro do entregador." };
   }
+}
+
+/**
+ * Cria o login de acesso ao App do Entregador (role = 'entregador', módulo 'entregador')
+ * diretamente a partir do Cadastro de Entregadores, em uma única etapa.
+ */
+export async function createDriverLoginAccount(params: {
+  nomeCompleto: string;
+  email: string;
+  password: string;
+}): Promise<{ success: boolean; userId?: string; error?: string }> {
+  const normalizedEmail = params.email.trim().toLowerCase();
+  const normalizedName = params.nomeCompleto.trim();
+
+  if (!normalizedEmail || !normalizedEmail.includes("@")) {
+    return { success: false, error: "Informe um e-mail válido para o login do entregador." };
+  }
+  if (!params.password || params.password.length < 6) {
+    return { success: false, error: "A senha de acesso deve ter pelo menos 6 caracteres." };
+  }
+
+  let created = false;
+  let userId: string | undefined;
+  let errorMsg = "";
+
+  // 1. Tenta via RPC admin_create_user
+  try {
+    const { data: rpcRes, error: rpcErr } = await supabase.rpc("admin_create_user" as any, {
+      p_email: normalizedEmail,
+      p_password: params.password,
+      p_nome: normalizedName,
+      p_role: "entregador",
+      p_modulos_acesso: ["entregador"],
+    });
+
+    if (!rpcErr && (rpcRes as any)?.success === true) {
+      created = true;
+      userId = (rpcRes as any)?.user_id;
+    } else if (rpcErr && !rpcErr.message?.includes("Could not find the function")) {
+      errorMsg = rpcErr.message;
+    } else if ((rpcRes as any)?.error) {
+      errorMsg = (rpcRes as any).error;
+    }
+  } catch {
+    // continua para fallback
+  }
+
+  // 2. Fallback para Edge Function create-user
+  if (!created && !errorMsg) {
+    try {
+      const res = await supabase.functions.invoke("create-user", {
+        body: {
+          email: normalizedEmail,
+          password: params.password,
+          nome: normalizedName,
+          role: "entregador",
+          modulos_acesso: ["entregador"],
+        },
+      });
+
+      if (!res.error && !res.data?.error) {
+        created = true;
+        userId = res.data?.user?.id || res.data?.user_id;
+      } else {
+        errorMsg = res.data?.error || res.error?.message || "Erro ao criar login do entregador.";
+      }
+    } catch (err: any) {
+      errorMsg = err?.message || "Erro ao conectar com o servidor para criar login.";
+    }
+  }
+
+  if (!created) {
+    return { success: false, error: errorMsg || "Não foi possível criar o login do entregador." };
+  }
+
+  // Se o user_id não veio direto no retorno, busca pelo e-mail/nome em profiles
+  if (!userId) {
+    const { data: profByEmail } = await supabase
+      .from("profiles")
+      .select("user_id")
+      .ilike("email" as any, normalizedEmail)
+      .maybeSingle();
+    if ((profByEmail as any)?.user_id) {
+      userId = (profByEmail as any).user_id;
+    } else {
+      const { data: profByName } = await supabase
+        .from("profiles")
+        .select("user_id")
+        .ilike("nome", normalizedName)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      userId = (profByName as any)?.user_id;
+    }
+  }
+
+  return { success: true, userId };
 }
 
 /**
