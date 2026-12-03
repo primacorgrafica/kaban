@@ -22,6 +22,7 @@ import { getEffectiveOsAnterior } from "@/lib/orderAnterior";
 import { getPosicaoFromCache } from "@/lib/csvPosicaoImporter";
 import { syncExpedicaoCsvFromSharePoint } from "@/lib/expedicaoCsvSync";
 import { cleanOsNumber, getEffectiveRelatedOrders } from "@/lib/orderRelationsService";
+import { isProofDeliveryOrder } from "@/lib/provasService";
 
 interface LiberadaEntry {
   order_id: string;
@@ -139,7 +140,7 @@ export function computePcpSectorCounts(orders: Array<{
   status?: string | null;
   arquivado?: boolean | null;
 }>): SectorFlowCounts {
-  const NON_PRODUCTION_SECTORS = ["faturamento", "compras", "manutencao"];
+  const NON_PRODUCTION_SECTORS = ["faturamento", "compras", "manutencao", "provas"];
 
   const digitalTitulos = new Set<string>();
   const preTitulos = new Set<string>();
@@ -614,8 +615,9 @@ export default function PcpPage() {
     orderMap.forEach((o: any) => {
       // Exclui sub-ordens e setores internos que não representam entrega
       if (o.om_numero || o.oc_numero || o.nc_numero) return;
-      if (o.setor === "faturamento" || o.setor === "qualidade" || o.setor === "ctp" || o.setor === "digital") return;
-      if (o.parent_order_id && !o.titulo?.toUpperCase().startsWith("P")) return;
+      if (o.setor === "faturamento" || o.setor === "qualidade" || o.setor === "ctp" || o.setor === "digital" || o.setor === "provas") return;
+      if (isProofDeliveryOrder(o)) return;
+      if (o.parent_order_id) return;
 
       const isUrg = !!(o.urgente || o.urgente_impressao || o.urgente_acabamento || o.urgente_expedicao);
       const isDelivered =

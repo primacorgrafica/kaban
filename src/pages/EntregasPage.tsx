@@ -83,6 +83,7 @@ import {
   updateDeliveryVehicleType,
   unmergeOrdersFromDelivery,
 } from "@/lib/deliveryService";
+import { isProofDeliveryOrder } from "@/lib/provasService";
 import { syncPendingProtocolsToSharePoint } from "@/lib/sharepointService";
 import { syncExpedicaoCsvFromSharePoint } from "@/lib/expedicaoCsvSync";
 import type { Entregador, DeliveryStatus, LocalidadeComRegional } from "@/types/delivery";
@@ -185,14 +186,11 @@ export default function EntregasPage() {
         if (order.setor === "faturamento") return false;
         if (order.setor === "qualidade" || order.setor === "ctp" || order.setor === "digital") return false;
 
-        // Provas Digitais ("P") são entregas legítimas vinculadas à O.S. de pré-impressão
-        const isProof =
-          order.titulo?.toUpperCase().startsWith("P") ||
-          order.tipo_entrega?.includes("prova_digital") ||
-          Boolean(o.is_prova_entrega);
+        // Provas agora possuem menu e fluxo próprios (Gestão de Provas) — não misturar com serviços prontos
+        if (isProofDeliveryOrder(order)) return false;
 
-        // Se for cópia interna de expedição que não seja prova, não exibe duplicada
-        if (order.parent_order_id && order.setor === "expedicao" && !isProof) return false;
+        // Se for cópia interna de expedição, não exibe duplicada
+        if (order.parent_order_id && order.setor === "expedicao") return false;
         return true;
       });
 

@@ -1556,7 +1556,7 @@ export function CreateOrderDialog({
                       <Input
                         value={form.endereco_entrega}
                         onChange={(e) => setForm((f) => ({ ...f, endereco_entrega: e.target.value }))}
-                        placeholder="Endereço..."
+                        placeholder="Endereço de entrega da Prova..."
                         className="h-8 bg-background border-input text-xs text-foreground placeholder:text-muted-foreground rounded-lg"
                       />
                       <Input

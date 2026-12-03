@@ -33,6 +33,7 @@ import {
   type DeliveryStatus,
 } from "@/types/delivery";
 import { cleanOsNumber } from "@/components/ProductionCard";
+import { getProofRouteBadge } from "@/lib/provasService";
 
 export interface DeliveryStopGroup {
   stopKey: string;
@@ -87,6 +88,7 @@ export function DeliveryStopCard({
 
   const displayStatus = (primaryOrder?.status_entrega || "pendente") as DeliveryStatus;
   const statusCfg = DELIVERY_STATUS_CONFIG[displayStatus] || DELIVERY_STATUS_CONFIG.pendente;
+  const proofBadge = getProofRouteBadge(primaryOrder);
 
   const encodedAddress = encodeURIComponent(
     stop.endereco || primaryOrder?.entrega_endereco || primaryOrder?.endereco_entrega || ""
@@ -132,6 +134,11 @@ export function DeliveryStopCard({
                 <Layers className="h-3 w-3" />
                 {stop.orders.length} O.S. agrupadas
               </span>
+            )}
+            {proofBadge && (
+              <Badge variant="outline" className={`mt-0.5 w-fit text-[9px] px-1.5 py-0 font-bold ${proofBadge.badgeClass}`}>
+                {proofBadge.label}
+              </Badge>
             )}
           </div>
         </div>

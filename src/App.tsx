@@ -23,6 +23,7 @@ const RotasPage = lazy(() => import("./pages/RotasPage"));
 const EntregadoresPage = lazy(() => import("./pages/EntregadoresPage"));
 const RegionaisLocalidadesPage = lazy(() => import("./pages/RegionaisLocalidadesPage"));
 const EntregadorPage = lazy(() => import("./pages/EntregadorPage"));
+const ProvasPage = lazy(() => import("./pages/ProvasPage"));
 const ComercialPage = lazy(() => import("./pages/ComercialPage"));
 const PcpPage = lazy(() => import("./pages/PcpPage"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -168,6 +169,7 @@ const App = () => (
                 <Route path="/compras" element={<ProtectedRoute module="compras"><ProductionPage /></ProtectedRoute>} />
                 <Route path="/manutencao" element={<ProtectedRoute module="manutencao"><ProductionPage /></ProtectedRoute>} />
                 <Route path="/entregas" element={<ProtectedRoute module="entregas"><EntregasPage /></ProtectedRoute>} />
+                <Route path="/expedicao/provas" element={<ProtectedRoute module="entregas"><ProvasPage /></ProtectedRoute>} />
                 <Route path="/expedicao/rotas" element={<ProtectedRoute module="entregas"><RotasPage /></ProtectedRoute>} />
                 <Route path="/expedicao/entregadores" element={<ProtectedRoute module="entregas"><EntregadoresPage /></ProtectedRoute>} />
                 <Route path="/entregador" element={<ProtectedRoute module="entregador"><EntregadorPage /></ProtectedRoute>} />

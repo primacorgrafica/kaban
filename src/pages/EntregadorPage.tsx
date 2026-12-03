@@ -30,6 +30,7 @@ import type { DeliveryStatus, Entregador, RotaId, MotivoPausaRota } from "@/type
 import { DELIVERY_STATUS_CONFIG, MOTIVOS_PAUSA_CONFIG, INSUCESSO_MOTIVOS } from "@/types/delivery";
 import type { Order } from "@/types/order";
 import { cleanOsNumber } from "@/components/ProductionCard";
+import { getProofRouteBadge } from "@/lib/provasService";
 import { Link } from "react-router-dom";
 import { useRealGpsTracker } from "@/hooks/useRealGpsTracker";
 import { DeliveryPauseRouteModal } from "@/components/delivery/routes/DeliveryPauseRouteModal";
@@ -1255,6 +1256,14 @@ export default function EntregadorPage() {
                             COLETA
                           </Badge>
                         )}
+                        {(() => {
+                          const pBadge = getProofRouteBadge(ord);
+                          return pBadge ? (
+                            <Badge variant="outline" className={cn("text-[9px] px-1.5 py-0 font-bold shrink-0", pBadge.badgeClass)}>
+                              {pBadge.label}
+                            </Badge>
+                          ) : null;
+                        })()}
                       </div>
                     ))}
                   </div>

@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useState, useCallback, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Monitor, Archive, Search, Menu, X, LogOut, BarChart3, Users, Maximize, Minimize, Truck, Megaphone, Lightbulb, Handshake, Square, PrinterCheck, Layers, ChevronDown, ShoppingCart, CircleDollarSign, AlertTriangle, Wrench, Briefcase, ShieldCheck, LucideIcon, Factory, ClipboardList, Settings, Package, KeyRound, PanelLeftClose, PanelLeftOpen, Bike, MapPin } from "lucide-react";
+import { Monitor, Archive, Search, Menu, X, LogOut, BarChart3, Users, Maximize, Minimize, Truck, Megaphone, Lightbulb, Handshake, Square, PrinterCheck, Layers, ChevronDown, ShoppingCart, CircleDollarSign, AlertTriangle, Wrench, Briefcase, ShieldCheck, LucideIcon, Factory, ClipboardList, Settings, Package, KeyRound, PanelLeftClose, PanelLeftOpen, Bike, MapPin, FileCheck } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChangePasswordDialog } from "./ChangePasswordDialog";
 import logoImg from "@/assets/logo-sidebar.png";
@@ -138,7 +138,7 @@ export function Layout({ children, searchQuery, onSearchChange, onAddOrder, acti
       return;
     }
 
-    const NON_PRODUCTION_SECTORS = ["faturamento", "compras", "manutencao"];
+    const NON_PRODUCTION_SECTORS = ["faturamento", "compras", "manutencao", "provas"];
     const [prodResult, preResult] = await Promise.all([
       supabase
         .from("orders")
@@ -337,6 +337,7 @@ export function Layout({ children, searchQuery, onSearchChange, onAddOrder, acti
 
   const expedicaoItems = [
     { to: "/entregas", label: "Gestão de Entregas", icon: Package },
+    { to: "/expedicao/provas", label: "Gestão de Provas", icon: FileCheck, count: deptCountsLoaded && (deptCounts["provas"] ?? 0) > 0 ? deptCounts["provas"] : undefined },
     { to: "/expedicao/rotas", label: "Rotas", icon: Layers },
     ...(canManageExpedicaoArea
       ? [{ to: "/expedicao/entregadores", label: "Cadastro de Entregadores", icon: Bike }]
