@@ -17,6 +17,85 @@ export const VEICULO_CATEGORIAS: { id: VeiculoCategoria; label: string }[] = [
   { id: "carro", label: "Carro" },
 ];
 
+export type DriverVehicleType = "moto" | "carro" | "kombi" | "caminhao";
+
+export const DRIVER_VEHICLE_TYPES: { id: DriverVehicleType; label: string; emoji: string }[] = [
+  { id: "moto", label: "Moto", emoji: "🏍️" },
+  { id: "carro", label: "Carro", emoji: "🚗" },
+  { id: "kombi", label: "Kombi / Van", emoji: "🚐" },
+  { id: "caminhao", label: "Caminhão / Camionete", emoji: "🚚" },
+];
+
+export interface DriverVehicleItem {
+  tipo: DriverVehicleType;
+  modelo?: string;
+  placa?: string;
+}
+
+const VEICULOS_TAG_REGEX = /\n?\[VEICULOS_JSON\](.*?)\[\/VEICULOS_JSON\]/s;
+
+export function stripDriverVehiclesTag(obs?: string | null): string {
+  if (!obs) return "";
+  return obs.replace(VEICULOS_TAG_REGEX, "").trim();
+}
+
+export function serializeDriverVehiclesObs(
+  userObs: string | null | undefined,
+  vehicles: DriverVehicleItem[]
+): string | null {
+  const cleanObs = stripDriverVehiclesTag(userObs);
+  const sanitized = vehicles
+    .filter((v) => v && v.tipo)
+    .map((v) => ({
+      tipo: v.tipo,
+      modelo: (v.modelo || "").trim() || undefined,
+      placa: (v.placa || "").trim() || undefined,
+    }));
+
+  if (sanitized.length <= 1 && (!sanitized[0] || sanitized[0].tipo === "moto" || sanitized[0].tipo === "carro")) {
+    return cleanObs || null;
+  }
+
+  const tag = `[VEICULOS_JSON]${JSON.stringify(sanitized)}[/VEICULOS_JSON]`;
+  return cleanObs ? `${cleanObs}\n${tag}` : tag;
+}
+
+export function parseDriverVehicles(driver?: {
+  categoria_veiculo?: string | null;
+  modelo_veiculo?: string | null;
+  placa_veiculo?: string | null;
+  observacoes?: string | null;
+} | null): DriverVehicleItem[] {
+  if (!driver) return [{ tipo: "moto", modelo: "", placa: "" }];
+  const match = driver.observacoes?.match(VEICULOS_TAG_REGEX);
+  if (match && match[1]) {
+    try {
+      const parsed = JSON.parse(match[1]);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.map((v: any) => ({
+          tipo: (["moto", "carro", "kombi", "caminhao"].includes(v?.tipo) ? v.tipo : "moto") as DriverVehicleType,
+          modelo: String(v?.modelo || ""),
+          placa: String(v?.placa || ""),
+        }));
+      }
+    } catch {
+      // fallback abaixo
+    }
+  }
+  return [
+    {
+      tipo: driver.categoria_veiculo === "carro" ? "carro" : "moto",
+      modelo: driver.modelo_veiculo || "",
+      placa: driver.placa_veiculo || "",
+    },
+  ];
+}
+
+export function getPrimaryDbCategoria(vehicles: DriverVehicleItem[]): VeiculoCategoria {
+  const hasFourWheels = vehicles.some((v) => v.tipo !== "moto");
+  return hasFourWheels ? "carro" : "moto";
+}
+
 export const EXPEDICAO_AREAS = [
   { id: "gestao_entregas", label: "Gestão de Entregas", path: "/entregas" },
   { id: "rotas", label: "Rotas", path: "/expedicao/rotas" },

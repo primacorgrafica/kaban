@@ -49,9 +49,15 @@ import {
   createDriverLoginAccount,
 } from "@/lib/deliveryService";
 import {
-  VEICULO_CATEGORIAS,
+  DRIVER_VEHICLE_TYPES,
   isValidBrazilianPlate,
   normalizeBrazilianPlate,
+  parseDriverVehicles,
+  serializeDriverVehiclesObs,
+  stripDriverVehiclesTag,
+  getPrimaryDbCategoria,
+  type DriverVehicleItem,
+  type DriverVehicleType,
   type Entregador,
   type VeiculoCategoria,
 } from "@/types/delivery";
@@ -83,7 +89,7 @@ export function DriverManagementPanel({
 
   // Filtros da lista
   const [search, setSearch] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState<"todos" | VeiculoCategoria>("todos");
+  const [categoryFilter, setCategoryFilter] = useState<"todos" | DriverVehicleType>("todos");
   const [statusFilter, setStatusFilter] = useState<"todos" | "ativos" | "inativos">("ativos");
 
   // Confirmação de inativação ("exclusão lógica")
@@ -98,9 +104,9 @@ export function DriverManagementPanel({
   const [formSobrenome, setFormSobrenome] = useState("");
   const [formTelefone, setFormTelefone] = useState("");
   const [formDocumento, setFormDocumento] = useState("");
-  const [formCategoria, setFormCategoria] = useState<VeiculoCategoria>("moto");
-  const [formModelo, setFormModelo] = useState("");
-  const [formPlaca, setFormPlaca] = useState("");
+  const [formVehicles, setFormVehicles] = useState<DriverVehicleItem[]>([
+    { tipo: "moto", modelo: "", placa: "" },
+  ]);
   const [formObservacoes, setFormObservacoes] = useState("");
   const [formAtivo, setFormAtivo] = useState(true);
   const [loginMode, setLoginMode] = useState<"create" | "none" | "existing">("create");
@@ -143,9 +149,7 @@ export function DriverManagementPanel({
     setFormSobrenome("");
     setFormTelefone("");
     setFormDocumento("");
-    setFormCategoria("moto");
-    setFormModelo("");
-    setFormPlaca("");
+    setFormVehicles([{ tipo: "moto", modelo: "", placa: "" }]);
     setFormObservacoes("");
     setFormAtivo(true);
     setLoginMode("create");
@@ -162,10 +166,8 @@ export function DriverManagementPanel({
     setFormSobrenome(driver.sobrenome || "");
     setFormTelefone(driver.telefone || "");
     setFormDocumento(driver.documento_identificacao || "");
-    setFormCategoria(driver.categoria_veiculo || "moto");
-    setFormModelo(driver.modelo_veiculo || "");
-    setFormPlaca(driver.placa_veiculo || "");
-    setFormObservacoes(driver.observacoes || "");
+    setFormVehicles(parseDriverVehicles(driver));
+    setFormObservacoes(stripDriverVehiclesTag(driver.observacoes));
     setFormAtivo(driver.ativo);
     setLoginMode(driver.user_id ? "existing" : "none");
     setFormLoginEmail("");
@@ -184,8 +186,17 @@ export function DriverManagementPanel({
     }
   };
 
-  const plateTrimmed = formPlaca.trim();
-  const isPlateInvalid = plateTrimmed.length > 0 && !isValidBrazilianPlate(plateTrimmed);
+  const invalidPlateIndexes = useMemo(
+    () =>
+      formVehicles
+        .map((v, idx) => {
+          const p = (v.placa || "").trim();
+          return p.length > 0 && !isValidBrazilianPlate(p) ? idx : -1;
+        })
+        .filter((idx) => idx !== -1),
+    [formVehicles]
+  );
+  const isPlateInvalid = invalidPlateIndexes.length > 0;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -202,15 +213,15 @@ export function DriverManagementPanel({
       toast.error("Informe o sobrenome do entregador.");
       return;
     }
-    if (!formCategoria) {
-      toast.error("Selecione a categoria do veículo (Moto ou Carro).");
+    if (formVehicles.length === 0) {
+      toast.error("Adicione pelo menos 1 veículo para o entregador.");
       return;
     }
     if (!formDocumento.trim()) {
       toast.error("Informe o documento de identificação do entregador.");
       return;
     }
-    if (plateTrimmed && !isValidBrazilianPlate(plateTrimmed)) {
+    if (isPlateInvalid) {
       toast.error("Placa inválida. Utilize o padrão brasileiro antigo (ABC-1234) ou Mercosul (ABC1D23).");
       return;
     }
@@ -244,6 +255,20 @@ export function DriverManagementPanel({
         effectiveUserId = loginRes.userId;
       }
 
+      const normalizedVehicles: DriverVehicleItem[] = formVehicles.map((v) => ({
+        tipo: v.tipo,
+        modelo: (v.modelo || "").trim(),
+        placa: (v.placa || "").trim() ? normalizeBrazilianPlate((v.placa || "").trim()) : "",
+      }));
+      const primaryVehicle = normalizedVehicles[0];
+      const modelSummary = normalizedVehicles
+        .map((v) => {
+          const typeLabel = DRIVER_VEHICLE_TYPES.find((t) => t.id === v.tipo)?.label || v.tipo;
+          return v.modelo ? v.modelo : typeLabel;
+        })
+        .filter(Boolean)
+        .join(" / ");
+
       const res = await saveEntregador({
         id: editingId || undefined,
         user_id: effectiveUserId,
@@ -251,10 +276,10 @@ export function DriverManagementPanel({
         sobrenome: formSobrenome.trim(),
         telefone: formTelefone.trim() || null,
         documento_identificacao: formDocumento.trim(),
-        categoria_veiculo: formCategoria,
-        modelo_veiculo: formModelo.trim() || null,
-        placa_veiculo: plateTrimmed ? normalizeBrazilianPlate(plateTrimmed) : null,
-        observacoes: formObservacoes.trim() || null,
+        categoria_veiculo: getPrimaryDbCategoria(normalizedVehicles),
+        modelo_veiculo: modelSummary || null,
+        placa_veiculo: primaryVehicle?.placa || null,
+        observacoes: serializeDriverVehiclesObs(formObservacoes, normalizedVehicles),
         ativo: formAtivo,
       });
 
@@ -332,18 +357,24 @@ export function DriverManagementPanel({
   const filteredDrivers = useMemo(() => {
     const q = search.trim().toLowerCase();
     return drivers.filter((d) => {
-      if (categoryFilter !== "todos" && (d.categoria_veiculo || "moto") !== categoryFilter) {
+      const driverVehicles = parseDriverVehicles(d);
+      if (categoryFilter !== "todos" && !driverVehicles.some((v) => v.tipo === categoryFilter)) {
         return false;
       }
       if (statusFilter === "ativos" && !d.ativo) return false;
       if (statusFilter === "inativos" && d.ativo) return false;
 
       if (!q) return true;
+      const vehiclesText = driverVehicles
+        .map((v) => `${v.tipo} ${v.modelo || ""} ${v.placa || ""}`)
+        .join(" ")
+        .toLowerCase();
       return (
         d.nome_completo.toLowerCase().includes(q) ||
         (d.sobrenome || "").toLowerCase().includes(q) ||
         (d.modelo_veiculo || "").toLowerCase().includes(q) ||
         (d.placa_veiculo || "").toLowerCase().includes(q) ||
+        vehiclesText.includes(q) ||
         (d.telefone || "").toLowerCase().includes(q) ||
         (canViewDocs && (d.documento_identificacao || "").toLowerCase().includes(q))
       );
@@ -405,16 +436,16 @@ export function DriverManagementPanel({
             <div className="flex items-center gap-1.5 flex-wrap">
               <Select
                 value={categoryFilter}
-                onValueChange={(v: "todos" | VeiculoCategoria) => setCategoryFilter(v)}
+                onValueChange={(v: "todos" | DriverVehicleType) => setCategoryFilter(v)}
               >
-                <SelectTrigger className="h-8 w-[125px] text-xs bg-background">
+                <SelectTrigger className="h-8 w-[140px] text-xs bg-background">
                   <SelectValue placeholder="Categoria" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="todos">Todas Categ.</SelectItem>
-                  {VEICULO_CATEGORIAS.map((c) => (
+                  {DRIVER_VEHICLE_TYPES.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
-                      {c.id === "moto" ? "🏍️ Moto" : "🚗 Carro"}
+                      {c.emoji} {c.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -514,16 +545,25 @@ export function DriverManagementPanel({
                             )}
                           </div>
 
-                          <div className="text-[11px] text-muted-foreground flex items-center gap-2 mt-0.5 flex-wrap">
-                            <span className="font-medium text-foreground/80">
-                              {isCar ? "Carro" : "Moto"}
-                            </span>
-                            <span>• {driver.modelo_veiculo || "Veículo não informado"}</span>
-                            {driver.placa_veiculo && (
-                              <span className="font-mono bg-muted px-1.5 py-0.2 rounded text-[10px] border text-foreground">
-                                {driver.placa_veiculo}
-                              </span>
-                            )}
+                          <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-1 flex-wrap">
+                            {parseDriverVehicles(driver).map((veh, vIdx) => {
+                              const typeInfo = DRIVER_VEHICLE_TYPES.find((t) => t.id === veh.tipo);
+                              return (
+                                <span
+                                  key={vIdx}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted/60 border border-border/70 text-[10px] text-foreground/90"
+                                >
+                                  <span>{typeInfo?.emoji || "🚚"}</span>
+                                  <span className="font-medium">{typeInfo?.label || veh.tipo}</span>
+                                  {veh.modelo && <span className="text-muted-foreground">• {veh.modelo}</span>}
+                                  {veh.placa && (
+                                    <span className="font-mono bg-background px-1 rounded text-[9px] border border-border/60">
+                                      {veh.placa}
+                                    </span>
+                                  )}
+                                </span>
+                              );
+                            })}
                           </div>
                         </div>
                       </div>
@@ -690,56 +730,120 @@ export function DriverManagementPanel({
               </div>
             </div>
 
-            {/* Categoria, Veículo e Placa */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="flex flex-col gap-1">
-                <Label className="text-xs font-semibold">Categoria *</Label>
-                <Select
-                  disabled={!canManage}
-                  value={formCategoria}
-                  onValueChange={(val: VeiculoCategoria) => setFormCategoria(val)}
-                >
-                  <SelectTrigger className="h-8 text-xs bg-background">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {VEICULO_CATEGORIAS.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.id === "moto" ? "🏍️ Moto" : "🚗 Carro"}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <Label className="text-xs">Veículo</Label>
-                <Input
-                  disabled={!canManage}
-                  placeholder="Ex: CG 160 / Kangoo"
-                  value={formModelo}
-                  onChange={(e) => setFormModelo(e.target.value)}
-                  className="h-8 text-xs bg-background"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <Label className="text-xs">Placa</Label>
-                <Input
-                  disabled={!canManage}
-                  placeholder="ABC-1234 / ABC1D23"
-                  value={formPlaca}
-                  onChange={(e) => setFormPlaca(e.target.value.toUpperCase())}
-                  onBlur={() => {
-                    if (formPlaca.trim() && isValidBrazilianPlate(formPlaca)) {
-                      setFormPlaca(normalizeBrazilianPlate(formPlaca));
+            {/* Veículos do Entregador (suporta múltiplos: Moto, Carro, Kombi, Caminhão) */}
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-xs font-semibold">Veículos do Entregador *</Label>
+                {canManage && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-6 px-2 text-[11px] gap-1"
+                    onClick={() =>
+                      setFormVehicles((prev) => [...prev, { tipo: "carro", modelo: "", placa: "" }])
                     }
-                  }}
-                  maxLength={8}
-                  className={`h-8 text-xs font-mono bg-background uppercase ${
-                    isPlateInvalid ? "border-red-500 focus-visible:ring-red-500" : ""
-                  }`}
-                />
+                  >
+                    <Plus className="h-3 w-3" />
+                    Adicionar Veículo
+                  </Button>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2">
+                {formVehicles.map((veh, idx) => {
+                  const rowInvalid = invalidPlateIndexes.includes(idx);
+                  return (
+                    <div
+                      key={idx}
+                      className="grid grid-cols-1 sm:grid-cols-[145px_1fr_115px_auto] gap-2 items-end p-2 rounded-lg bg-muted/20 border border-border/60"
+                    >
+                      <div className="flex flex-col gap-1">
+                        <Label className="text-[11px]">Tipo *</Label>
+                        <Select
+                          disabled={!canManage}
+                          value={veh.tipo}
+                          onValueChange={(val: DriverVehicleType) =>
+                            setFormVehicles((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, tipo: val } : item))
+                            )
+                          }
+                        >
+                          <SelectTrigger className="h-8 text-xs bg-background">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {DRIVER_VEHICLE_TYPES.map((c) => (
+                              <SelectItem key={c.id} value={c.id}>
+                                {c.emoji} {c.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="flex flex-col gap-1">
+                        <Label className="text-[11px]">Veículo / Modelo</Label>
+                        <Input
+                          disabled={!canManage}
+                          placeholder="Ex: CG 160 / Kombi / Strada"
+                          value={veh.modelo || ""}
+                          onChange={(e) =>
+                            setFormVehicles((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, modelo: e.target.value } : item))
+                            )
+                          }
+                          className="h-8 text-xs bg-background"
+                        />
+                      </div>
+
+                      <div className="flex flex-col gap-1">
+                        <Label className="text-[11px]">Placa</Label>
+                        <Input
+                          disabled={!canManage}
+                          placeholder="ABC-1234"
+                          value={veh.placa || ""}
+                          onChange={(e) =>
+                            setFormVehicles((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, placa: e.target.value.toUpperCase() } : item
+                              )
+                            )
+                          }
+                          onBlur={() => {
+                            const p = (veh.placa || "").trim();
+                            if (p && isValidBrazilianPlate(p)) {
+                              setFormVehicles((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx ? { ...item, placa: normalizeBrazilianPlate(p) } : item
+                                )
+                              );
+                            }
+                          }}
+                          maxLength={8}
+                          className={`h-8 text-xs font-mono bg-background uppercase ${
+                            rowInvalid ? "border-red-500 focus-visible:ring-red-500" : ""
+                          }`}
+                        />
+                      </div>
+
+                      {canManage && formVehicles.length > 1 && (
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 text-muted-foreground hover:text-red-400"
+                          title="Remover este veículo"
+                          onClick={() =>
+                            setFormVehicles((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
