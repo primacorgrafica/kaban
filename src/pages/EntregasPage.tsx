@@ -1386,15 +1386,15 @@ export default function EntregasPage() {
                     </TableHead>
                     <TableHead className="whitespace-nowrap w-[40px]" style={{ width: 40 }}>Flags</TableHead>
                     <TableHead className="whitespace-nowrap w-[72px]" style={{ width: 72 }}>OS</TableHead>
-                    <TableHead className="whitespace-nowrap w-[165px]" style={{ width: 165 }}>Cliente</TableHead>
-                    <TableHead className="whitespace-nowrap min-w-[200px]">Descrição</TableHead>
-                    <TableHead className="whitespace-nowrap w-[140px] bg-blue-100 dark:bg-blue-900/30">
+                    <TableHead className="whitespace-nowrap w-[155px]" style={{ width: 155 }}>Cliente</TableHead>
+                    <TableHead className="whitespace-nowrap w-[250px]" style={{ width: 250 }}>Descrição</TableHead>
+                    <TableHead className="whitespace-nowrap w-[132px] bg-blue-100 dark:bg-blue-900/30" style={{ width: 132 }}>
                       Status Prod.
                     </TableHead>
-                    <TableHead className="whitespace-nowrap w-[82px]">Vendedor</TableHead>
+                    <TableHead className="whitespace-nowrap w-[78px]" style={{ width: 78 }}>Vendedor</TableHead>
                     <TableHead className="whitespace-nowrap w-[112px]" style={{ width: 112 }}>Data Entrega</TableHead>
                     <TableHead className="whitespace-nowrap w-[74px]" style={{ width: 74 }}>Hora</TableHead>
-                    <TableHead className="whitespace-nowrap w-[150px]">Endereço</TableHead>
+                    <TableHead className="whitespace-nowrap min-w-[200px]">Endereço</TableHead>
                     <TableHead className="whitespace-nowrap w-[100px]">Região</TableHead>
                     <TableHead className="whitespace-nowrap w-[74px]">Tipo</TableHead>
                     <TableHead className="whitespace-nowrap w-[125px]">Status Entrega</TableHead>
