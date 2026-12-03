@@ -1393,7 +1393,7 @@ export default function EntregasPage() {
                     </TableHead>
                     <TableHead className="whitespace-nowrap w-[78px]" style={{ width: 78 }}>Vendedor</TableHead>
                     <TableHead className="whitespace-nowrap w-[112px]" style={{ width: 112 }}>Data Entrega</TableHead>
-                    <TableHead className="whitespace-nowrap w-[74px]" style={{ width: 74 }}>Hora</TableHead>
+                    <TableHead className="whitespace-nowrap w-[62px]" style={{ width: 62 }}>Hora</TableHead>
                     <TableHead className="whitespace-nowrap min-w-[200px]">Endereço</TableHead>
                     <TableHead className="whitespace-nowrap w-[100px]">Região</TableHead>
                     <TableHead className="whitespace-nowrap w-[74px]">Tipo</TableHead>
@@ -1656,7 +1656,7 @@ export default function EntregasPage() {
                               key={`time-${order.id}-${order.entrega_data_limite || "empty"}`}
                               type="time"
                               className={cn(
-                                "h-7 px-0 text-xs md:text-xs font-mono w-full border-none bg-transparent shadow-none",
+                                "h-7 px-0 text-xs md:text-xs font-mono w-full border-none bg-transparent shadow-none [&::-webkit-calendar-picker-indicator]:hidden",
                                 getDateColorClass(order.entrega_data_limite),
                                 !order.entrega_data_limite && "text-muted-foreground"
                               )}
