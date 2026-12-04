@@ -788,6 +788,8 @@ export default function UserManagementPage() {
 
         if (!rpcErr && (rpcRes as any)?.success === true) {
           saved = true;
+        } else if (!rpcErr && (rpcRes as any)?.error) {
+          errorMessage = (rpcRes as any).error;
         } else if (rpcErr && !rpcErr.message?.includes("Could not find the function")) {
           errorMessage = rpcErr.message;
         }
@@ -818,8 +820,8 @@ export default function UserManagementPage() {
         }
       }
 
-      // 3. Tenta atualização direta em profiles e vendedores com verificação estrita de linhas afetadas
-      if (!saved) {
+      // 3. Tenta atualização direta em profiles e vendedores apenas se não houver alteração de senha pendente
+      if (!saved && !editForm.password.trim()) {
         try {
           const profilePayload: any = {
             nome: editForm.nome.trim(),
@@ -913,6 +915,10 @@ export default function UserManagementPage() {
         if (!roleSaved) {
           console.warn("[UserManagement] Não foi possível atualizar o papel no banco.");
         }
+      }
+
+      if (!saved && editForm.password.trim() && !errorMessage) {
+        errorMessage = "Não foi possível alterar a senha no Supabase. Execute a correção da função admin_update_user_profile no SQL Editor.";
       }
 
       if (saved) {
