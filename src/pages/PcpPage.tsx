@@ -55,6 +55,7 @@ interface ExpedicaoEntry {
   descricao: string;
   vendedor: string | null;
   chegou_em: string;
+  display_date?: string;
   display_time?: string;
   urgente?: boolean;
   os_anterior?: string | null;
@@ -120,6 +121,17 @@ function formatPcpDate(dateStr: string | null | undefined, onlyTime = false): st
     const d = typeof dateStr === "string" ? parseISO(dateStr) : new Date(dateStr);
     if (isNaN(d.getTime())) return "—";
     return onlyTime ? format(d, "HH:mm") : format(d, "dd/MM HH:mm");
+  } catch {
+    return "—";
+  }
+}
+
+function formatPcpDateOnly(dateStr: string | null | undefined): string {
+  if (!dateStr) return "—";
+  try {
+    const d = typeof dateStr === "string" ? parseISO(dateStr) : new Date(dateStr);
+    if (isNaN(d.getTime())) return "—";
+    return format(d, "dd/MM");
   } catch {
     return "—";
   }
@@ -648,11 +660,14 @@ export default function PcpPage() {
         effectiveDelivery?.date ||
         today;
 
-      let displayTime = format(effectiveDelivery?.date || today, "dd/MM");
+      const displayDate = format(effectiveDelivery?.date || parsedEntregueEm?.date || today, "dd/MM");
+      let displayTime = "—";
       if (isDeliveredToday && parsedEntregueEm) {
         displayTime = format(parsedEntregueEm.date, "HH:mm");
-      } else if (effectiveDelivery?.hasExplicitTime) {
-        displayTime = format(effectiveDelivery.date, "HH:mm");
+      } else if (parsedEntrega?.hasExplicitTime) {
+        displayTime = format(parsedEntrega.date, "HH:mm");
+      } else if (parsedPrevisao?.hasExplicitTime) {
+        displayTime = format(parsedPrevisao.date, "HH:mm");
       }
 
       entries.push({
@@ -662,6 +677,7 @@ export default function PcpPage() {
         descricao: o.descricao,
         vendedor: o.vendedor,
         chegou_em: bestDate.toISOString(),
+        display_date: displayDate,
         display_time: displayTime,
         urgente: isUrg,
         os_anterior: getEffectiveOsAnterior(o) || null,
@@ -1203,11 +1219,12 @@ export default function PcpPage() {
             <div className="overflow-x-hidden max-h-[190px] sm:max-h-[210px] overflow-y-auto">
               <table className="w-full text-left text-[11px] table-fixed select-none">
                 <colgroup>
-                  <col className="w-[16%]" />
-                  <col className="w-[30%]" />
-                  <col className="w-[28%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[25%]" />
+                  <col className="w-[25%]" />
                   <col className="w-[13%]" />
-                  <col className="w-[13%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[11%]" />
                 </colgroup>
                 <thead className="sticky top-0 bg-muted/95 dark:bg-[#0c1822]/98 backdrop-blur-xs text-[9px] font-extrabold uppercase tracking-wider text-muted-foreground border-b border-border/40 select-none z-10">
                   <tr>
@@ -1215,20 +1232,21 @@ export default function PcpPage() {
                     <th className="py-1.5 px-1 text-left truncate">CLIENTE</th>
                     <th className="py-1.5 px-1 text-left truncate">DESCRIÇÃO</th>
                     <th className="py-1.5 px-1 text-left truncate text-white dark:text-white">VENDEDOR</th>
+                    <th className="py-1.5 px-1 text-right truncate text-white dark:text-white">DATA</th>
                     <th className="py-1.5 pr-2 text-right truncate text-white dark:text-white">HORA</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/20">
                   {loading ? (
                     <tr>
-                      <td colSpan={5} className="py-4 text-center text-xs text-muted-foreground">
+                      <td colSpan={6} className="py-4 text-center text-xs text-muted-foreground">
                         <RefreshCw className="h-4 w-4 animate-spin inline mr-1.5 text-blue-500" />
                         Carregando...
                       </td>
                     </tr>
                   ) : emitidasGrouped.hoje.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-4 text-center text-xs text-muted-foreground italic font-medium">
+                      <td colSpan={6} className="py-4 text-center text-xs text-muted-foreground italic font-medium">
                         Nenhuma OS
                       </td>
                     </tr>
@@ -1276,6 +1294,9 @@ export default function PcpPage() {
                         <td className="py-1.5 px-1 text-white dark:text-white font-medium truncate" title={e.vendedor || ""}>
                           {e.vendedor || "—"}
                         </td>
+                        <td className="py-1.5 px-1 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
+                          {formatPcpDateOnly(e.created_at)}
+                        </td>
                         <td className="py-1.5 pr-2 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
                           {formatPcpDate(e.created_at, true)}
                         </td>
@@ -1301,11 +1322,12 @@ export default function PcpPage() {
             <div ref={listRefLeft} className="max-lg:min-h-[260px] max-lg:max-h-[420px] flex-1 overflow-y-auto overflow-x-hidden scroll-smooth">
               <table className="w-full text-left text-[11px] table-fixed select-none">
                 <colgroup>
-                  <col className="w-[16%]" />
-                  <col className="w-[30%]" />
-                  <col className="w-[28%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[25%]" />
+                  <col className="w-[25%]" />
                   <col className="w-[13%]" />
-                  <col className="w-[13%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[11%]" />
                 </colgroup>
                 <thead className="sticky top-0 bg-muted/95 dark:bg-[#0c1822]/98 backdrop-blur-xs text-[9px] font-extrabold uppercase tracking-wider text-muted-foreground border-b border-border/40 select-none z-10">
                   <tr>
@@ -1313,20 +1335,21 @@ export default function PcpPage() {
                     <th className="py-1.5 px-1 text-left truncate">CLIENTE</th>
                     <th className="py-1.5 px-1 text-left truncate">DESCRIÇÃO</th>
                     <th className="py-1.5 px-1 text-left truncate text-white dark:text-white">VENDEDOR</th>
-                    <th className="py-1.5 pr-2 text-right truncate text-white dark:text-white">DATA</th>
+                    <th className="py-1.5 px-1 text-right truncate text-white dark:text-white">DATA</th>
+                    <th className="py-1.5 pr-2 text-right truncate text-white dark:text-white">HORA</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/20">
                   {loading ? (
                     <tr>
-                      <td colSpan={5} className="py-6 text-center text-xs text-muted-foreground">
+                      <td colSpan={6} className="py-6 text-center text-xs text-muted-foreground">
                         <RefreshCw className="h-4 w-4 animate-spin inline mr-1.5 text-blue-500" />
                         Carregando anteriores...
                       </td>
                     </tr>
                   ) : emitidasGrouped.anteriores.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-6 text-center text-xs text-muted-foreground italic font-medium">
+                      <td colSpan={6} className="py-6 text-center text-xs text-muted-foreground italic font-medium">
                         Nenhuma OS anterior
                       </td>
                     </tr>
@@ -1374,8 +1397,11 @@ export default function PcpPage() {
                         <td className="py-1.5 px-1 text-white dark:text-white font-medium truncate" title={e.vendedor || ""}>
                           {e.vendedor || "—"}
                         </td>
+                        <td className="py-1.5 px-1 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
+                          {formatPcpDateOnly(e.created_at)}
+                        </td>
                         <td className="py-1.5 pr-2 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
-                          {formatPcpDate(e.created_at, false)}
+                          {formatPcpDate(e.created_at, true)}
                         </td>
                       </tr>
                     ))
@@ -1414,11 +1440,12 @@ export default function PcpPage() {
             <div className="overflow-x-hidden max-h-[190px] sm:max-h-[210px] overflow-y-auto">
               <table className="w-full text-left text-[11px] table-fixed select-none">
                 <colgroup>
-                  <col className="w-[16%]" />
-                  <col className="w-[30%]" />
-                  <col className="w-[28%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[25%]" />
+                  <col className="w-[25%]" />
                   <col className="w-[13%]" />
-                  <col className="w-[13%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[11%]" />
                 </colgroup>
                 <thead className="sticky top-0 bg-muted/95 dark:bg-[#0c1822]/98 backdrop-blur-xs text-[9px] font-extrabold uppercase tracking-wider text-muted-foreground border-b border-border/40 select-none z-10">
                   <tr>
@@ -1426,20 +1453,21 @@ export default function PcpPage() {
                     <th className="py-1.5 px-1 text-left truncate">CLIENTE</th>
                     <th className="py-1.5 px-1 text-left truncate">DESCRIÇÃO</th>
                     <th className="py-1.5 px-1 text-left truncate text-white dark:text-white">VENDEDOR</th>
+                    <th className="py-1.5 px-1 text-right truncate text-white dark:text-white">DATA</th>
                     <th className="py-1.5 pr-2 text-right truncate text-white dark:text-white">HORA</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/20">
                   {loading ? (
                     <tr>
-                      <td colSpan={5} className="py-4 text-center text-xs text-muted-foreground">
+                      <td colSpan={6} className="py-4 text-center text-xs text-muted-foreground">
                         <RefreshCw className="h-4 w-4 animate-spin inline mr-1.5 text-emerald-500" />
                         Carregando...
                       </td>
                     </tr>
                   ) : liberadasGrouped.hoje.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-4 text-center text-xs text-muted-foreground italic font-medium">
+                      <td colSpan={6} className="py-4 text-center text-xs text-muted-foreground italic font-medium">
                         Nenhuma OS
                       </td>
                     </tr>
@@ -1484,6 +1512,9 @@ export default function PcpPage() {
                           <td className="py-1.5 px-1 text-white dark:text-white font-medium truncate" title={e.vendedor || ""}>
                             {e.vendedor || "—"}
                           </td>
+                          <td className="py-1.5 px-1 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
+                            {formatPcpDateOnly(e.chegou_em)}
+                          </td>
                           <td className="py-1.5 pr-2 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
                             {formatPcpDate(e.chegou_em, true)}
                           </td>
@@ -1510,11 +1541,12 @@ export default function PcpPage() {
             <div ref={listRefRight} className="max-lg:min-h-[260px] max-lg:max-h-[420px] flex-1 overflow-y-auto overflow-x-hidden scroll-smooth">
               <table className="w-full text-left text-[11px] table-fixed select-none">
                 <colgroup>
-                  <col className="w-[16%]" />
-                  <col className="w-[30%]" />
-                  <col className="w-[28%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[25%]" />
+                  <col className="w-[25%]" />
                   <col className="w-[13%]" />
-                  <col className="w-[13%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[11%]" />
                 </colgroup>
                 <thead className="sticky top-0 bg-muted/95 dark:bg-[#0c1822]/98 backdrop-blur-xs text-[9px] font-extrabold uppercase tracking-wider text-muted-foreground border-b border-border/40 select-none z-10">
                   <tr>
@@ -1522,20 +1554,21 @@ export default function PcpPage() {
                     <th className="py-1.5 px-1 text-left truncate">CLIENTE</th>
                     <th className="py-1.5 px-1 text-left truncate">DESCRIÇÃO</th>
                     <th className="py-1.5 px-1 text-left truncate text-white dark:text-white">VENDEDOR</th>
-                    <th className="py-1.5 pr-2 text-right truncate text-white dark:text-white">DATA</th>
+                    <th className="py-1.5 px-1 text-right truncate text-white dark:text-white">DATA</th>
+                    <th className="py-1.5 pr-2 text-right truncate text-white dark:text-white">HORA</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/20">
                   {loading ? (
                     <tr>
-                      <td colSpan={5} className="py-6 text-center text-xs text-muted-foreground">
+                      <td colSpan={6} className="py-6 text-center text-xs text-muted-foreground">
                         <RefreshCw className="h-4 w-4 animate-spin inline mr-1.5 text-emerald-500" />
                         Carregando anteriores...
                       </td>
                     </tr>
                   ) : liberadasGrouped.anteriores.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-6 text-center text-xs text-muted-foreground italic font-medium">
+                      <td colSpan={6} className="py-6 text-center text-xs text-muted-foreground italic font-medium">
                         Nenhuma OS anterior
                       </td>
                     </tr>
@@ -1583,8 +1616,11 @@ export default function PcpPage() {
                         <td className="py-1.5 px-1 text-white dark:text-white font-medium truncate" title={e.vendedor || ""}>
                           {e.vendedor || "—"}
                         </td>
+                        <td className="py-1.5 px-1 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
+                          {formatPcpDateOnly(e.chegou_em)}
+                        </td>
                         <td className="py-1.5 pr-2 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
-                          {formatPcpDate(e.chegou_em, false)}
+                          {formatPcpDate(e.chegou_em, true)}
                         </td>
                       </tr>
                     ))
@@ -1623,11 +1659,12 @@ export default function PcpPage() {
             <div ref={listRefThird} className="max-lg:min-h-[260px] max-lg:max-h-[420px] flex-1 overflow-y-auto overflow-x-hidden scroll-smooth">
               <table className="w-full text-left text-[11px] table-fixed select-none">
                 <colgroup>
-                  <col className="w-[16%]" />
-                  <col className="w-[30%]" />
-                  <col className="w-[28%]" />
+                  <col className="w-[14%]" />
+                  <col className="w-[25%]" />
+                  <col className="w-[25%]" />
                   <col className="w-[13%]" />
-                  <col className="w-[13%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[11%]" />
                 </colgroup>
                 <thead className="sticky top-0 bg-muted/95 dark:bg-[#0c1822]/98 backdrop-blur-xs text-[9px] font-extrabold uppercase tracking-wider text-muted-foreground border-b border-border/40 select-none z-10">
                   <tr>
@@ -1635,20 +1672,21 @@ export default function PcpPage() {
                     <th className="py-1.5 px-1 text-left truncate">CLIENTE</th>
                     <th className="py-1.5 px-1 text-left truncate">DESCRIÇÃO</th>
                     <th className="py-1.5 px-1 text-left truncate text-white dark:text-white">VENDEDOR</th>
+                    <th className="py-1.5 px-1 text-right truncate text-white dark:text-white">DATA</th>
                     <th className="py-1.5 pr-2 text-right truncate text-white dark:text-white">HORA</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/20">
                   {loading ? (
                     <tr>
-                      <td colSpan={5} className="py-6 text-center text-xs text-muted-foreground">
+                      <td colSpan={6} className="py-6 text-center text-xs text-muted-foreground">
                         <RefreshCw className="h-4 w-4 animate-spin inline mr-1.5 text-violet-500" />
                         Carregando...
                       </td>
                     </tr>
                   ) : expedicaoGrouped.hoje.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-6 text-center text-xs text-muted-foreground italic font-medium">
+                      <td colSpan={6} className="py-6 text-center text-xs text-muted-foreground italic font-medium">
                         Nenhuma OS para hoje
                       </td>
                     </tr>
@@ -1708,8 +1746,11 @@ export default function PcpPage() {
                           <td className="py-1.5 px-1 text-white dark:text-white font-medium truncate" title={e.vendedor || ""}>
                             {e.vendedor || "—"}
                           </td>
+                          <td className="py-1.5 px-1 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
+                            {e.display_date || formatPcpDateOnly(e.chegou_em)}
+                          </td>
                           <td className="py-1.5 pr-2 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
-                            {e.display_time || formatPcpDate(e.chegou_em, true)}
+                            {e.display_time || "—"}
                           </td>
                         </tr>
                       );
