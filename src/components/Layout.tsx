@@ -302,13 +302,23 @@ export function Layout({ children, searchQuery, onSearchChange, onAddOrder, acti
   // 10. COMPRAS
   // 11. QUALIDADE
   // 12. MANUTENÇÃO
+  const canManageExpedicaoArea =
+    isAdmin ||
+    role === "coordenador" ||
+    permissions.canManageEntregadores ||
+    hasModule("expedicao") ||
+    hasModule("entregas") ||
+    hasModule("gestao_entregas") ||
+    setorVinculado?.toLowerCase() === "expedicao";
+
   const navItemsPrimary = [
     // 1. COMERCIAL
     ...(hasModule("comercial") ? [{ to: "/comercial", label: "Comercial", icon: Briefcase }] : []),
     // 3. Painel
     ...(hasModule("pcp") ? [{ to: "/pcp", label: "Painel", icon: ClipboardList }] : []),
-    // 4. PRÉ-IMPRESSÃO
+    // 4. PRÉ-IMPRESSÃO & GESTÃO DE PROVAS
     ...(canAccessSector("pre_impressao") ? [{ to: "/pre", label: "Pré-Impressão", icon: Monitor, count: deptCountsLoaded ? (deptCounts["pre_impressao"] ?? 0) : undefined }] : []),
+    ...((canAccessSector("pre_impressao") || canManageExpedicaoArea) ? [{ to: "/expedicao/provas", label: "Gestão de Provas", icon: FileCheck, count: deptCountsLoaded && (deptCounts["provas"] ?? 0) > 0 ? deptCounts["provas"] : undefined }] : []),
     // 5. CTP
     ...(canAccessSector("ctp") ? [{ to: "/ctp", label: "CTP", icon: Layers, count: deptCountsLoaded ? (deptCounts["ctp"] ?? 0) : undefined }] : []),
     // 6. DIGITAL
@@ -325,19 +335,8 @@ export function Layout({ children, searchQuery, onSearchChange, onAddOrder, acti
     ...(hasModule("manutencao") ? [{ to: "/manutencao", label: "Manutenção", icon: Wrench, count: deptCountsLoaded ? (deptCounts["manutencao"] ?? 0) : undefined }] : []),
   ];
 
-  // Áreas da Expedição (Fase 1): 1. Gestão de Entregas | 2. Rotas | 3. Cadastro de Entregadores
-  const canManageExpedicaoArea =
-    isAdmin ||
-    role === "coordenador" ||
-    permissions.canManageEntregadores ||
-    hasModule("expedicao") ||
-    hasModule("entregas") ||
-    hasModule("gestao_entregas") ||
-    setorVinculado?.toLowerCase() === "expedicao";
-
   const expedicaoItems = [
     { to: "/entregas", label: "Gestão de Entregas", icon: Package },
-    { to: "/expedicao/provas", label: "Gestão de Provas", icon: FileCheck, count: deptCountsLoaded && (deptCounts["provas"] ?? 0) > 0 ? deptCounts["provas"] : undefined },
     { to: "/expedicao/rotas", label: "Rotas", icon: Layers },
     ...(canManageExpedicaoArea
       ? [{ to: "/expedicao/entregadores", label: "Cadastro de Entregadores", icon: Bike }]

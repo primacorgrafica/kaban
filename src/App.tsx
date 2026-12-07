@@ -72,7 +72,7 @@ function ProtectedRoute({
   requireCoordinatorOrAdmin = false,
 }: {
   children: React.ReactNode;
-  module?: string;
+  module?: string | string[];
   requireAdmin?: boolean;
   requireCoordinatorOrAdmin?: boolean;
 }) {
@@ -104,7 +104,10 @@ function ProtectedRoute({
     });
     return <Navigate to="/" replace />;
   }
-  if (module && !hasModule(module)) return <Navigate to="/" replace />;
+  if (module) {
+    const allowed = Array.isArray(module) ? module.some((m) => hasModule(m)) : hasModule(module);
+    if (!allowed) return <Navigate to="/" replace />;
+  }
   return <>{children}</>;
 }
 
@@ -169,7 +172,7 @@ const App = () => (
                 <Route path="/compras" element={<ProtectedRoute module="compras"><ProductionPage /></ProtectedRoute>} />
                 <Route path="/manutencao" element={<ProtectedRoute module="manutencao"><ProductionPage /></ProtectedRoute>} />
                 <Route path="/entregas" element={<ProtectedRoute module="entregas"><EntregasPage /></ProtectedRoute>} />
-                <Route path="/expedicao/provas" element={<ProtectedRoute module="entregas"><ProvasPage /></ProtectedRoute>} />
+                <Route path="/expedicao/provas" element={<ProtectedRoute module={["entregas", "expedicao", "pre_impressao", "pre"]}><ProvasPage /></ProtectedRoute>} />
                 <Route path="/expedicao/rotas" element={<ProtectedRoute module="entregas"><RotasPage /></ProtectedRoute>} />
                 <Route path="/expedicao/entregadores" element={<ProtectedRoute module="entregas"><EntregadoresPage /></ProtectedRoute>} />
                 <Route path="/entregador" element={<ProtectedRoute module="entregador"><EntregadorPage /></ProtectedRoute>} />
