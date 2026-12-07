@@ -82,6 +82,7 @@ import {
   updateDeliveryRegion,
   updateDeliveryVehicleType,
   unmergeOrdersFromDelivery,
+  updateOrderDeliveryStatusManual,
 } from "@/lib/deliveryService";
 import { isProofDeliveryOrder } from "@/lib/provasService";
 import { syncPendingProtocolsToSharePoint } from "@/lib/sharepointService";
@@ -1749,57 +1750,110 @@ export default function EntregasPage() {
                             />
                           </TableCell>
 
-                          {/* 12. Status Entrega (Aguardando atribuição como inicial, Atribuído, Em Rota...) */}
+                          {/* 12. Status Entrega (Alteração manual via dropdown + atribuição de entregador) */}
                           <TableCell className="whitespace-nowrap text-xs">
-                            {order.entregador_id ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (order.status_entrega === "entregue") {
-                                    setSelectedDeliveredOrder(order);
-                                  } else {
-                                    setSelectedOrderForDriver(order);
-                                  }
-                                }}
-                                className="flex items-center gap-1.5 hover:opacity-80 transition-opacity text-left max-w-[155px]"
-                                title={
-                                  order.status_entrega === "entregue"
-                                    ? "Clique para ver comprovante, recebedor e protocolo"
-                                    : "Clique para gerenciar atribuição do motoboy"
-                                }
-                              >
-                                <Badge
-                                  variant="outline"
-                                  className={cn(
-                                    "text-[10px] px-1.5 py-0 font-normal shrink-0",
-                                    statusConfig.badgeClass
+                            <div className="flex items-center gap-1.5 max-w-[175px]">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <button
+                                    type="button"
+                                    className="cursor-pointer focus:outline-none hover:opacity-85 transition-opacity shrink-0"
+                                    title="Clique para alterar o status manualmente"
+                                  >
+                                    <Badge
+                                      variant="outline"
+                                      className={cn(
+                                        "text-[10px] px-1.5 py-0 font-normal shrink-0",
+                                        statusConfig.badgeClass
+                                      )}
+                                    >
+                                      {statusConfig.label} ▾
+                                    </Badge>
+                                  </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="start" className="text-xs w-52">
+                                  <DropdownMenuLabel className="text-[10px] uppercase text-muted-foreground">
+                                    Alterar Status Manualmente:
+                                  </DropdownMenuLabel>
+                                  <DropdownMenuSeparator />
+                                  {DELIVERY_STATUS_ORDER.map((st) => {
+                                    const cfg = DELIVERY_STATUS_CONFIG[st];
+                                    return (
+                                      <DropdownMenuItem
+                                        key={st}
+                                        onClick={async () => {
+                                          const results = await Promise.all(
+                                            stop.allOrderIds.map((id) =>
+                                              updateOrderDeliveryStatusManual(
+                                                id,
+                                                st,
+                                                st === "entregue" ? (order.entregue_para || "Baixa manual") : undefined,
+                                                user?.id
+                                              )
+                                            )
+                                          );
+                                          const firstErr = results.find((r) => !r.success)?.error;
+                                          if (firstErr) {
+                                            toast.error(`Erro ao atualizar status: ${firstErr}`);
+                                          } else {
+                                            toast.success(`Status alterado para: ${cfg.label}`);
+                                            void refreshOrders();
+                                          }
+                                        }}
+                                        className="text-xs cursor-pointer flex items-center justify-between"
+                                      >
+                                        <span>{cfg.label}</span>
+                                        {st === statusEntregaKey && (
+                                          <span className="text-[10px] font-bold text-emerald-400">✓</span>
+                                        )}
+                                      </DropdownMenuItem>
+                                    );
+                                  })}
+                                  {order.status_entrega === "entregue" && (
+                                    <>
+                                      <DropdownMenuSeparator />
+                                      <DropdownMenuItem
+                                        onClick={() => setSelectedDeliveredOrder(order)}
+                                        className="text-xs cursor-pointer text-emerald-400 font-medium"
+                                      >
+                                        Ver Comprovante / Protocolo
+                                      </DropdownMenuItem>
+                                    </>
                                   )}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+
+                              {order.entregador_id ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (order.status_entrega === "entregue") {
+                                      setSelectedDeliveredOrder(order);
+                                    } else {
+                                      setSelectedOrderForDriver(order);
+                                    }
+                                  }}
+                                  className="truncate font-medium text-foreground hover:text-primary transition-colors text-left"
+                                  title={
+                                    order.status_entrega === "entregue"
+                                      ? "Clique para ver comprovante, recebedor e protocolo"
+                                      : "Clique para gerenciar atribuição do motoboy"
+                                  }
                                 >
-                                  {statusConfig.label}
-                                </Badge>
-                                <span className="truncate font-medium text-foreground">
                                   {driverMap.get(order.entregador_id) || "Atribuído"}
-                                </span>
-                              </button>
-                            ) : (
-                              <div className="flex items-center gap-1.5">
-                                <Badge
-                                  variant="outline"
-                                  className={cn("text-[10px] px-1.5 py-0 font-normal", statusConfig.badgeClass)}
-                                >
-                                  {statusConfig.label}
-                                </Badge>
+                                </button>
+                              ) : (
                                 <Button
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => setSelectedOrderForDriver(order)}
-                                  className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-primary gap-1"
+                                  className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-primary gap-1 shrink-0"
                                   title="Atribuir motoboy a esta O.S."
                                 >
                                   <UserPlus className="h-3 w-3" />
                                 </Button>
-                              </div>
-                            )}
+                              )}
+                            </div>
                           </TableCell>
 
                           {/* 13. Atribuir (Rota 1 a 6 ou Retira) */}

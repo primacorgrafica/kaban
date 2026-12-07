@@ -70,6 +70,7 @@ import {
   requestProvaReturn,
   markProvaComCliente,
   completeProvaCycle,
+  setProvaStageManual,
 } from "@/lib/provasService";
 import { DeliveryAddressCell } from "@/components/DeliveryAddressCell";
 import { DeliveryRegionCell } from "@/components/delivery/DeliveryRegionCell";
@@ -414,9 +415,39 @@ export default function ProvasPage() {
                     <span className="font-mono font-bold text-sm text-sky-400">
                       {order.titulo}
                     </span>
-                    <Badge variant="outline" className={cn("text-[10px]", stageCfg.badgeClass)}>
-                      {stageCfg.label}
-                    </Badge>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button type="button" className="cursor-pointer focus:outline-none" title="Clique para alterar etapa manualmente">
+                          <Badge variant="outline" className={cn("text-[10px]", stageCfg.badgeClass)}>
+                            {stageCfg.label} ▾
+                          </Badge>
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="text-xs w-48">
+                        <DropdownMenuLabel className="text-[10px] uppercase text-muted-foreground">
+                          Alterar Etapa Manualmente:
+                        </DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        {(Object.values(PROVA_STAGE_CONFIG) as Array<(typeof PROVA_STAGE_CONFIG)[ProvaStage]>).map((cfg) => (
+                          <DropdownMenuItem
+                            key={cfg.id}
+                            onClick={async () => {
+                              const r = await setProvaStageManual(order.id, cfg.id, order.tipo_entrega);
+                              if (r.success) {
+                                toast.success(`Etapa alterada para: ${cfg.label}`);
+                                void fetchProvas(true);
+                              } else {
+                                toast.error(r.error || "Erro ao atualizar etapa");
+                              }
+                            }}
+                            className="text-xs cursor-pointer flex items-center justify-between"
+                          >
+                            <span>{cfg.label}</span>
+                            {cfg.id === stage && <CheckCircle2 className="h-3 w-3 text-emerald-400" />}
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                   <div>
                     <div className="font-bold text-xs uppercase truncate">{order.cliente}</div>
@@ -538,9 +569,43 @@ export default function ProvasPage() {
                         {order.descricao || "—"}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline" className={cn("text-[10px]", stageCfg.badgeClass)}>
-                          {stageCfg.label}
-                        </Badge>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button
+                              type="button"
+                              className="cursor-pointer focus:outline-none hover:opacity-85 transition-opacity"
+                              title="Clique para alterar manualmente a etapa da prova"
+                            >
+                              <Badge variant="outline" className={cn("text-[10px]", stageCfg.badgeClass)}>
+                                {stageCfg.label} ▾
+                              </Badge>
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start" className="text-xs w-48">
+                            <DropdownMenuLabel className="text-[10px] uppercase text-muted-foreground">
+                              Alterar Etapa Manualmente:
+                            </DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            {(Object.values(PROVA_STAGE_CONFIG) as Array<(typeof PROVA_STAGE_CONFIG)[ProvaStage]>).map((cfg) => (
+                              <DropdownMenuItem
+                                key={cfg.id}
+                                onClick={async () => {
+                                  const r = await setProvaStageManual(order.id, cfg.id, order.tipo_entrega);
+                                  if (r.success) {
+                                    toast.success(`Etapa alterada para: ${cfg.label}`);
+                                    void fetchProvas(true);
+                                  } else {
+                                    toast.error(r.error || "Erro ao atualizar etapa");
+                                  }
+                                }}
+                                className="text-xs cursor-pointer flex items-center justify-between"
+                              >
+                                <span>{cfg.label}</span>
+                                {cfg.id === stage && <CheckCircle2 className="h-3 w-3 text-emerald-400" />}
+                              </DropdownMenuItem>
+                            ))}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </TableCell>
                       <TableCell>
                         <DeliveryAddressCell address={order.entrega_endereco} fallbackAddress={order.endereco_entrega} />

@@ -269,3 +269,63 @@ export async function completeProvaCycle(orderId: string): Promise<{ success: bo
     return { success: false, error: err?.message || "Erro ao encerrar prova." };
   }
 }
+
+/**
+ * Permite alterar manualmente a etapa de uma prova para qualquer estágio (Ida e Volta),
+ * útil quando os entregadores não utilizarem o app no celular.
+ */
+export async function setProvaStageManual(
+  orderId: string,
+  stage: ProvaStage,
+  currentTipoEntrega?: string[] | string | null
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const baseTags = normalizeTipoEntrega(currentTipoEntrega).filter((t) => t !== "coleta_prova");
+    if (!baseTags.includes("gestao_prova")) baseTags.push("gestao_prova");
+    if (stage === "aguardando_retorno") {
+      baseTags.push("coleta_prova");
+    }
+
+    const nowIso = new Date().toISOString();
+    const payload: Record<string, any> = {
+      setor_status: stage,
+      tipo_entrega: baseTags,
+      updated_at: nowIso,
+    };
+
+    if (stage === "aguardando_envio") {
+      payload.status_entrega = "pendente";
+      payload.arquivado = false;
+      payload.entregue_em = null;
+    } else if (stage === "atribuido_ida") {
+      payload.status_entrega = "atribuido";
+      payload.arquivado = false;
+      payload.entregue_em = null;
+    } else if (stage === "em_rota_ida") {
+      payload.status_entrega = "em_rota";
+      payload.arquivado = false;
+      payload.entregue_em = null;
+    } else if (stage === "com_cliente") {
+      payload.status_entrega = "entregue";
+      payload.arquivado = false;
+      payload.entregue_em = nowIso;
+    } else if (stage === "aguardando_retorno") {
+      payload.status_entrega = "pendente";
+      payload.arquivado = false;
+      payload.entregue_em = null;
+    } else if (stage === "devolvida") {
+      payload.status_entrega = "entregue";
+      payload.arquivado = true;
+      payload.entregue_em = nowIso;
+    }
+
+    const { error } = await (supabase.from("orders") as any)
+      .update(payload)
+      .eq("id", orderId);
+
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Erro ao atualizar etapa da prova." };
+  }
+}

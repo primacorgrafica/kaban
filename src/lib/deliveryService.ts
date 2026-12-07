@@ -1004,4 +1004,45 @@ export async function ensureProductionOrderDelivery(
   }
 }
 
+/**
+ * Atualiza manualmente o status de entrega de uma O.S. pela Gestão de Entregas,
+ * útil quando o entregador não atualizou pelo app no celular.
+ */
+export async function updateOrderDeliveryStatusManual(
+  orderId: string,
+  newStatus: DeliveryStatus,
+  entreguePara?: string | null,
+  userId?: string | null
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const nowIso = new Date().toISOString();
+    const updates: Record<string, any> = {
+      status_entrega: newStatus,
+      updated_at: nowIso,
+      atualizado_por: userId || null,
+    };
+
+    if (newStatus === "entregue") {
+      updates.entregue_em = nowIso;
+      if (entreguePara !== undefined) {
+        updates.entregue_para = entreguePara?.trim() || "Baixa manual";
+      }
+    } else {
+      updates.entregue_em = null;
+      if (newStatus === "pendente") {
+        updates.entregue_para = null;
+      }
+    }
+
+    const { error } = await (supabase.from("orders") as any)
+      .update(updates)
+      .eq("id", orderId);
+
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Erro ao atualizar status da entrega." };
+  }
+}
+
 
