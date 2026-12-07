@@ -1469,7 +1469,7 @@ export default function PcpPage() {
           </div>
 
           {/* SEÇÃO 2: PROVAS POR E-MAIL (somente marcadas como prova_email em aguardando_aprovacao) */}
-          <div className="flex flex-col flex-1 min-h-0">
+          <div className="flex flex-col flex-1 min-h-0 border-b border-blue-500/20">
             <div className="py-1.5 px-3 bg-blue-100/80 dark:bg-blue-950/40 border-b border-blue-500/20 flex items-center justify-center gap-2 shrink-0">
               <span className="text-xs sm:text-sm font-black tracking-wider uppercase text-blue-700 dark:text-blue-400 drop-shadow-[0_0_10px_rgba(59,130,246,0.25)]">
                 PROVAS POR E-MAIL
@@ -1479,7 +1479,7 @@ export default function PcpPage() {
               </span>
             </div>
 
-            <div ref={listRefLeft} className="max-lg:min-h-[260px] max-lg:max-h-[420px] flex-1 overflow-y-auto overflow-x-hidden scroll-smooth">
+            <div ref={listRefLeft} className="max-lg:min-h-[180px] max-lg:max-h-[260px] flex-1 overflow-y-auto overflow-x-hidden scroll-smooth">
               <table className="w-full text-left text-[11px] table-fixed select-none">
                 <colgroup>
                   <col className="w-[14%]" />
@@ -1561,6 +1561,90 @@ export default function PcpPage() {
               </table>
             </div>
           </div>
+
+          {/* SEÇÃO 3: PROVAS DIGITAIS (status em tempo real da Gestão de Provas) */}
+          <div className="flex flex-col flex-1 min-h-0">
+            <div className="py-1.5 px-3 bg-blue-100/80 dark:bg-blue-950/40 border-b border-blue-500/20 flex items-center justify-center gap-2 shrink-0">
+              <span className="text-xs sm:text-sm font-black tracking-wider uppercase text-blue-700 dark:text-blue-400 drop-shadow-[0_0_10px_rgba(59,130,246,0.25)]">
+                PROVAS DIGITAIS
+              </span>
+              <span className="text-[10px] font-black px-1.5 py-0.2 rounded-full bg-blue-600 text-white shadow-xs">
+                {provasDigitaisFiltered.length}
+              </span>
+            </div>
+
+            <div className="max-lg:min-h-[180px] max-lg:max-h-[260px] flex-1 overflow-y-auto overflow-x-hidden scroll-smooth">
+              <table className="w-full text-left text-[11px] table-fixed select-none">
+                <colgroup>
+                  <col className="w-[14%]" />
+                  <col className="w-[23%]" />
+                  <col className="w-[27%]" />
+                  <col className="w-[13%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[11%]" />
+                </colgroup>
+                <thead className="sticky top-0 bg-muted/95 dark:bg-[#0c1822]/98 backdrop-blur-xs text-[9px] font-extrabold uppercase tracking-wider text-muted-foreground border-b border-border/40 select-none z-10">
+                  <tr>
+                    <th className="py-1.5 pl-2 text-left truncate">OS</th>
+                    <th className="py-1.5 px-1 text-left truncate">CLIENTE</th>
+                    <th className="py-1.5 px-1 text-left truncate">ETAPA</th>
+                    <th className="py-1.5 px-1 text-left truncate text-white dark:text-white">VENDEDOR</th>
+                    <th className="py-1.5 px-1 text-right truncate text-white dark:text-white">DATA</th>
+                    <th className="py-1.5 pr-2 text-right truncate text-white dark:text-white">HORA</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/20">
+                  {loading ? (
+                    <tr>
+                      <td colSpan={6} className="py-6 text-center text-xs text-muted-foreground">
+                        <RefreshCw className="h-4 w-4 animate-spin inline mr-1.5 text-blue-500" />
+                        Carregando provas digitais...
+                      </td>
+                    </tr>
+                  ) : provasDigitaisFiltered.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-6 text-center text-xs text-muted-foreground italic font-medium">
+                        Nenhuma prova digital ativa
+                      </td>
+                    </tr>
+                  ) : (
+                    provasDigitaisFiltered.map((e) => {
+                      const stageCfg = PROVA_STAGE_CONFIG[e.stage];
+                      return (
+                        <tr
+                          key={e.order_id}
+                          className={`hover:bg-blue-500/10 transition-colors ${
+                            e.urgente ? "bg-rose-500/10 text-rose-600 dark:text-rose-300 font-semibold" : ""
+                          }`}
+                        >
+                          <td className="py-1.5 pl-2 font-mono font-bold text-sky-400 truncate">
+                            {cleanOsTitle(e.titulo)}
+                          </td>
+                          <td className="py-1.5 px-1 font-semibold text-foreground truncate" title={e.cliente}>
+                            {e.cliente}
+                          </td>
+                          <td className="py-1.5 px-1 truncate">
+                            <Badge variant="outline" className={`text-[9px] px-1.5 py-0 font-semibold whitespace-nowrap ${stageCfg.badgeClass}`}>
+                              {stageCfg.label}
+                            </Badge>
+                          </td>
+                          <td className="py-1.5 px-1 text-white dark:text-white font-medium truncate" title={e.vendedor || ""}>
+                            {e.vendedor || "—"}
+                          </td>
+                          <td className="py-1.5 px-1 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
+                            {formatPcpDateOnly(e.updated_at)}
+                          </td>
+                          <td className="py-1.5 pr-2 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
+                            {formatPcpDate(e.updated_at, true)}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
         {/* ========================================================= */}
@@ -1577,8 +1661,8 @@ export default function PcpPage() {
             </h2>
           </div>
 
-          {/* SEÇÃO 1: HOJE / ANTERIORES (em guias) */}
-          <div className="flex flex-col shrink-0 border-b border-emerald-500/20">
+          {/* SEÇÃO ÚNICA: HOJE / ANTERIORES (em guias, coluna dedicada) */}
+          <div className="flex flex-col flex-1 min-h-0">
             <div className="py-1 px-3 bg-emerald-100/80 dark:bg-emerald-950/40 border-b border-emerald-500/20 flex items-center justify-center gap-2 shrink-0">
               <button
                 type="button"
@@ -1610,7 +1694,7 @@ export default function PcpPage() {
               </button>
             </div>
 
-            <div className="overflow-x-hidden max-h-[190px] sm:max-h-[210px] overflow-y-auto">
+            <div ref={listRefRight} className="max-lg:min-h-[260px] max-lg:max-h-[420px] flex-1 overflow-y-auto overflow-x-hidden scroll-smooth">
               <table className="w-full text-left text-[11px] table-fixed select-none">
                 <colgroup>
                   <col className="w-[14%]" />
@@ -1690,90 +1774,6 @@ export default function PcpPage() {
                           </td>
                           <td className="py-1.5 pr-2 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
                             {formatPcpDate(e.chegou_em, true)}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* SEÇÃO 2: PROVAS DIGITAIS (status em tempo real da Gestão de Provas) */}
-          <div className="flex flex-col flex-1 min-h-0">
-            <div className="py-1.5 px-3 bg-emerald-100/80 dark:bg-emerald-950/40 border-b border-emerald-500/20 flex items-center justify-center gap-2 shrink-0">
-              <span className="text-xs sm:text-sm font-black tracking-wider uppercase text-emerald-700 dark:text-emerald-400 drop-shadow-[0_0_10px_rgba(16,185,129,0.25)]">
-                PROVAS DIGITAIS
-              </span>
-              <span className="text-[10px] font-black px-1.5 py-0.2 rounded-full bg-emerald-600 text-white shadow-xs">
-                {provasDigitaisFiltered.length}
-              </span>
-            </div>
-
-            <div ref={listRefRight} className="max-lg:min-h-[260px] max-lg:max-h-[420px] flex-1 overflow-y-auto overflow-x-hidden scroll-smooth">
-              <table className="w-full text-left text-[11px] table-fixed select-none">
-                <colgroup>
-                  <col className="w-[14%]" />
-                  <col className="w-[23%]" />
-                  <col className="w-[27%]" />
-                  <col className="w-[13%]" />
-                  <col className="w-[12%]" />
-                  <col className="w-[11%]" />
-                </colgroup>
-                <thead className="sticky top-0 bg-muted/95 dark:bg-[#0c1822]/98 backdrop-blur-xs text-[9px] font-extrabold uppercase tracking-wider text-muted-foreground border-b border-border/40 select-none z-10">
-                  <tr>
-                    <th className="py-1.5 pl-2 text-left truncate">OS</th>
-                    <th className="py-1.5 px-1 text-left truncate">CLIENTE</th>
-                    <th className="py-1.5 px-1 text-left truncate">ETAPA</th>
-                    <th className="py-1.5 px-1 text-left truncate text-white dark:text-white">VENDEDOR</th>
-                    <th className="py-1.5 px-1 text-right truncate text-white dark:text-white">DATA</th>
-                    <th className="py-1.5 pr-2 text-right truncate text-white dark:text-white">HORA</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/20">
-                  {loading ? (
-                    <tr>
-                      <td colSpan={6} className="py-6 text-center text-xs text-muted-foreground">
-                        <RefreshCw className="h-4 w-4 animate-spin inline mr-1.5 text-emerald-500" />
-                        Carregando provas digitais...
-                      </td>
-                    </tr>
-                  ) : provasDigitaisFiltered.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="py-6 text-center text-xs text-muted-foreground italic font-medium">
-                        Nenhuma prova digital ativa
-                      </td>
-                    </tr>
-                  ) : (
-                    provasDigitaisFiltered.map((e) => {
-                      const stageCfg = PROVA_STAGE_CONFIG[e.stage];
-                      return (
-                        <tr
-                          key={e.order_id}
-                          className={`hover:bg-emerald-500/10 transition-colors ${
-                            e.urgente ? "bg-rose-500/10 text-rose-600 dark:text-rose-300 font-semibold" : ""
-                          }`}
-                        >
-                          <td className="py-1.5 pl-2 font-mono font-bold text-sky-400 truncate">
-                            {cleanOsTitle(e.titulo)}
-                          </td>
-                          <td className="py-1.5 px-1 font-semibold text-foreground truncate" title={e.cliente}>
-                            {e.cliente}
-                          </td>
-                          <td className="py-1.5 px-1 truncate">
-                            <Badge variant="outline" className={`text-[9px] px-1.5 py-0 font-semibold whitespace-nowrap ${stageCfg.badgeClass}`}>
-                              {stageCfg.label}
-                            </Badge>
-                          </td>
-                          <td className="py-1.5 px-1 text-white dark:text-white font-medium truncate" title={e.vendedor || ""}>
-                            {e.vendedor || "—"}
-                          </td>
-                          <td className="py-1.5 px-1 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
-                            {formatPcpDateOnly(e.updated_at)}
-                          </td>
-                          <td className="py-1.5 pr-2 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
-                            {formatPcpDate(e.updated_at, true)}
                           </td>
                         </tr>
                       );
