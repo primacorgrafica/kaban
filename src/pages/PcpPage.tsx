@@ -748,7 +748,7 @@ export default function PcpPage() {
           .select(selectCols)
           .eq("arquivado", false)
           .eq("prova_email", true)
-          .or("status.in.(aguardando_aprovacao,aguardando_prova),setor_status.in.(aguardando_aprovacao,aguardando_prova)")
+          .or("status.eq.aguardando_aprovacao,setor_status.eq.aguardando_aprovacao")
           .order("updated_at", { ascending: false }),
         (supabase.from("orders") as any)
           .select(selectCols)
@@ -765,7 +765,13 @@ export default function PcpPage() {
       }
 
       const emailOrders = ((emailRes.data || []) as any[]).filter(
-        (o) => !o.om_numero && !o.oc_numero && !o.nc_numero && !o.parent_order_id
+        (o) =>
+          !o.om_numero &&
+          !o.oc_numero &&
+          !o.nc_numero &&
+          !o.parent_order_id &&
+          (!o.setor || o.setor === "pre_impressao" || o.setor === "desenvolvimento") &&
+          (o.status === "aguardando_aprovacao" || o.setor_status === "aguardando_aprovacao")
       );
 
       const emailOrderIds = emailOrders.map((o) => o.id);
@@ -775,7 +781,7 @@ export default function PcpPage() {
           .from("order_history")
           .select("order_id, created_at")
           .in("order_id", emailOrderIds)
-          .in("status_novo", ["aguardando_aprovacao", "aguardando_prova"])
+          .eq("status_novo", "aguardando_aprovacao")
           .order("created_at", { ascending: false });
 
         if (histRows) {
@@ -1040,16 +1046,22 @@ export default function PcpPage() {
   }, [expedicao, searchQuery, dayKey]);
 
   const provasEmailFiltered = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return provasEmail;
-    return provasEmail.filter(
-      (e) =>
+
+    return provasEmail.filter((e) => {
+      const sentDate = new Date(e.enviado_em);
+      if (isNaN(sentDate.getTime()) || !isSameDay(sentDate, today)) return false;
+      if (!q) return true;
+      return (
         e.titulo.toLowerCase().includes(q) ||
         e.cliente.toLowerCase().includes(q) ||
         e.descricao.toLowerCase().includes(q) ||
         (e.vendedor || "").toLowerCase().includes(q)
-    );
-  }, [provasEmail, searchQuery]);
+      );
+    });
+  }, [provasEmail, searchQuery, dayKey]);
 
   const provasDigitaisFiltered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
