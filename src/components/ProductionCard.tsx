@@ -1262,14 +1262,24 @@ function ProductionCardImpl({
             >
               <Truck className="h-3.5 w-3.5" /> Concluir Inspeção → Enviar p/ Expedição
             </button>
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); setSendDialogOpen(true); }}
-              className="py-1.5 text-[10px] font-medium text-muted-foreground hover:text-foreground hover:bg-accent/50 flex items-center justify-center gap-1 transition-colors cursor-pointer"
-              title="Ou enviar para outro setor"
-            >
-              <Send className="h-3 w-3" /> Outro Setor...
-            </button>
+            <div className="grid grid-cols-2 divide-x divide-border/60">
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); setSendDialogOpen(true); }}
+                className="py-1.5 text-[10px] font-medium text-muted-foreground hover:text-foreground hover:bg-accent/50 flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                title="Ou enviar para outro setor"
+              >
+                <Send className="h-3 w-3" /> Outro Setor...
+              </button>
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onArchive(order.id); }}
+                className="py-1.5 text-[10px] font-medium text-muted-foreground hover:text-foreground hover:bg-accent/50 flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                title="Arquivar esta O.S."
+              >
+                <Archive className="h-3 w-3" /> Arquivar
+              </button>
+            </div>
           </div>
         )}
 
@@ -1290,14 +1300,24 @@ function ProductionCardImpl({
             >
               <ShieldCheck className="h-3.5 w-3.5" /> Concluir Produção → Enviar p/ Inspeção
             </button>
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); setSendDialogOpen(true); }}
-              className="py-1.5 text-[10px] font-medium text-muted-foreground hover:text-foreground hover:bg-accent/50 flex items-center justify-center gap-1 transition-colors cursor-pointer"
-              title="Ou enviar para outro setor"
-            >
-              <Send className="h-3 w-3" /> Outro Setor...
-            </button>
+            <div className="grid grid-cols-2 divide-x divide-border/60">
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); setSendDialogOpen(true); }}
+                className="py-1.5 text-[10px] font-medium text-muted-foreground hover:text-foreground hover:bg-accent/50 flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                title="Ou enviar para outro setor"
+              >
+                <Send className="h-3 w-3" /> Outro Setor...
+              </button>
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onArchive(order.id); }}
+                className="py-1.5 text-[10px] font-medium text-muted-foreground hover:text-foreground hover:bg-accent/50 flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                title="Arquivar esta O.S."
+              >
+                <Archive className="h-3 w-3" /> Arquivar
+              </button>
+            </div>
           </div>
         )}
 
