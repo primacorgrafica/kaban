@@ -1470,8 +1470,8 @@ export default function PcpPage() {
 
           {/* SEÇÃO 2: PROVAS POR E-MAIL (somente marcadas como prova_email em aguardando_aprovacao) */}
           <div className="flex flex-col flex-1 min-h-0">
-            <div className="py-1 px-3 bg-blue-100/80 dark:bg-blue-950/40 border-b border-blue-500/20 flex items-center justify-center gap-2 shrink-0">
-              <span className="text-[11px] font-bold uppercase text-blue-900 dark:text-blue-300">
+            <div className="py-1.5 px-3 bg-blue-100/80 dark:bg-blue-950/40 border-b border-blue-500/20 flex items-center justify-center gap-2 shrink-0">
+              <span className="text-xs sm:text-sm font-black tracking-wider uppercase text-blue-700 dark:text-blue-400 drop-shadow-[0_0_10px_rgba(59,130,246,0.25)]">
                 PROVAS POR E-MAIL
               </span>
               <span className="text-[10px] font-black px-1.5 py-0.2 rounded-full bg-blue-600 text-white shadow-xs">
@@ -1702,8 +1702,8 @@ export default function PcpPage() {
 
           {/* SEÇÃO 2: PROVAS DIGITAIS (status em tempo real da Gestão de Provas) */}
           <div className="flex flex-col flex-1 min-h-0">
-            <div className="py-1 px-3 bg-emerald-100/80 dark:bg-emerald-950/40 border-b border-emerald-500/20 flex items-center justify-center gap-2 shrink-0">
-              <span className="text-[11px] font-bold uppercase text-emerald-900 dark:text-emerald-300">
+            <div className="py-1.5 px-3 bg-emerald-100/80 dark:bg-emerald-950/40 border-b border-emerald-500/20 flex items-center justify-center gap-2 shrink-0">
+              <span className="text-xs sm:text-sm font-black tracking-wider uppercase text-emerald-700 dark:text-emerald-400 drop-shadow-[0_0_10px_rgba(16,185,129,0.25)]">
                 PROVAS DIGITAIS
               </span>
               <span className="text-[10px] font-black px-1.5 py-0.2 rounded-full bg-emerald-600 text-white shadow-xs">
