@@ -740,28 +740,32 @@ export default function PcpPage() {
 
   const fetchProvasPanel = async () => {
     try {
-      const { data: activeOrders, error } = await (supabase.from("orders") as any)
-        .select(
-          "id, titulo, cliente, descricao, vendedor, status, setor, setor_status, status_entrega, tipo_entrega, prova_email, prova_digital, arquivado, urgente, urgente_impressao, urgente_acabamento, urgente_expedicao, os_anterior, observacao, parent_order_id, om_numero, oc_numero, nc_numero, created_at, updated_at"
-        )
-        .eq("arquivado", false)
-        .order("updated_at", { ascending: false })
-        .limit(1000);
+      const selectCols =
+        "id, titulo, cliente, descricao, vendedor, status, setor, setor_status, status_entrega, tipo_entrega, prova_email, prova_digital, arquivado, urgente, urgente_impressao, urgente_acabamento, urgente_expedicao, os_anterior, observacao, parent_order_id, om_numero, oc_numero, nc_numero, created_at, updated_at";
 
-      if (error) {
-        console.error("[PCP] Erro na query de provas:", error);
-        return;
+      const [emailRes, digitalRes] = await Promise.all([
+        (supabase.from("orders") as any)
+          .select(selectCols)
+          .eq("arquivado", false)
+          .eq("prova_email", true)
+          .or("status.eq.aguardando_aprovacao,setor_status.eq.aguardando_aprovacao")
+          .order("updated_at", { ascending: false }),
+        (supabase.from("orders") as any)
+          .select(selectCols)
+          .eq("arquivado", false)
+          .or("setor.eq.provas,titulo.ilike.P%")
+          .order("updated_at", { ascending: false }),
+      ]);
+
+      if (emailRes.error) {
+        console.error("[PCP] Erro na query de provas por e-mail:", emailRes.error);
       }
-      if (!activeOrders) return;
+      if (digitalRes.error) {
+        console.error("[PCP] Erro na query de provas digitais:", digitalRes.error);
+      }
 
-      const emailOrders = (activeOrders as any[]).filter(
-        (o) =>
-          !o.om_numero &&
-          !o.oc_numero &&
-          !o.nc_numero &&
-          !o.parent_order_id &&
-          o.status === "aguardando_aprovacao" &&
-          o.prova_email === true
+      const emailOrders = ((emailRes.data || []) as any[]).filter(
+        (o) => !o.om_numero && !o.oc_numero && !o.nc_numero && !o.parent_order_id
       );
 
       const emailOrderIds = emailOrders.map((o) => o.id);
@@ -796,7 +800,7 @@ export default function PcpPage() {
       mappedEmail.sort((a, b) => b.enviado_em.localeCompare(a.enviado_em));
       setProvasEmail(mappedEmail);
 
-      const digitalProofs = (activeOrders as any[])
+      const digitalProofs = ((digitalRes.data || []) as any[])
         .filter((o) => isProofDeliveryOrder(o))
         .map((o): ProvaDigitalEntry => ({
           order_id: o.id,
@@ -913,6 +917,7 @@ export default function PcpPage() {
           }
 
           fetchLiberadasRef.current?.();
+          fetchProvasPanelRef.current?.();
           fetchSectorCountsRef.current?.();
           return;
         }
