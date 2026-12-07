@@ -748,7 +748,7 @@ export default function PcpPage() {
           .select(selectCols)
           .eq("arquivado", false)
           .eq("prova_email", true)
-          .or("status.eq.aguardando_aprovacao,setor_status.eq.aguardando_aprovacao")
+          .or("status.in.(aguardando_aprovacao,aguardando_prova),setor_status.in.(aguardando_aprovacao,aguardando_prova)")
           .order("updated_at", { ascending: false }),
         (supabase.from("orders") as any)
           .select(selectCols)
@@ -775,7 +775,7 @@ export default function PcpPage() {
           .from("order_history")
           .select("order_id, created_at")
           .in("order_id", emailOrderIds)
-          .eq("status_novo", "aguardando_aprovacao")
+          .in("status_novo", ["aguardando_aprovacao", "aguardando_prova"])
           .order("created_at", { ascending: false });
 
         if (histRows) {
