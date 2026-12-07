@@ -22,7 +22,7 @@ import { getEffectiveOsAnterior } from "@/lib/orderAnterior";
 import { getPosicaoFromCache } from "@/lib/csvPosicaoImporter";
 import { syncExpedicaoCsvFromSharePoint } from "@/lib/expedicaoCsvSync";
 import { cleanOsNumber, getEffectiveRelatedOrders } from "@/lib/orderRelationsService";
-import { isProofDeliveryOrder } from "@/lib/provasService";
+import { isProofDeliveryOrder, getProvaStage, PROVA_STAGE_CONFIG, type ProvaStage } from "@/lib/provasService";
 
 interface LiberadaEntry {
   order_id: string;
@@ -65,6 +65,28 @@ interface ExpedicaoEntry {
   setor_status?: string | null;
   entrega_data_limite?: string | null;
   previsao_cliente?: string | null;
+}
+
+interface ProvaEmailEntry {
+  order_id: string;
+  titulo: string;
+  cliente: string;
+  descricao: string;
+  vendedor: string | null;
+  enviado_em: string;
+  urgente?: boolean;
+  os_anterior?: string | null;
+}
+
+interface ProvaDigitalEntry {
+  order_id: string;
+  titulo: string;
+  cliente: string;
+  descricao: string;
+  vendedor: string | null;
+  stage: ProvaStage;
+  updated_at: string;
+  urgente?: boolean;
 }
 
 function parseFlexiblePcpDate(raw?: string | null): { date: Date; hasExplicitTime: boolean } | null {
@@ -317,6 +339,10 @@ export default function PcpPage() {
   const [liberadas, setLiberadas] = useState<LiberadaEntry[]>([]);
   const [emitidas, setEmitidas] = useState<EmitidaEntry[]>([]);
   const [expedicao, setExpedicao] = useState<ExpedicaoEntry[]>([]);
+  const [provasEmail, setProvasEmail] = useState<ProvaEmailEntry[]>([]);
+  const [provasDigitais, setProvasDigitais] = useState<ProvaDigitalEntry[]>([]);
+  const [emitidasTab, setEmitidasTab] = useState<"hoje" | "anteriores">("hoje");
+  const [liberadasTab, setLiberadasTab] = useState<"hoje" | "anteriores">("hoje");
   const [sectorCounts, setSectorCounts] = useState<SectorFlowCounts & { loading: boolean }>({
     digital: 0,
     preImpressao: 0,
@@ -712,6 +738,84 @@ export default function PcpPage() {
   const fetchExpedicaoRef = useRef<() => Promise<void>>();
   fetchExpedicaoRef.current = fetchExpedicao;
 
+  const fetchProvasPanel = async () => {
+    try {
+      const { data: activeOrders } = await (supabase.from("orders") as any)
+        .select(
+          "id, titulo, cliente, descricao, vendedor, status, setor, setor_status, status_entrega, tipo_entrega, prova_email, prova_digital, is_prova_entrega, arquivado, urgente, urgente_impressao, urgente_acabamento, urgente_expedicao, os_anterior, observacao, parent_order_id, om_numero, oc_numero, nc_numero, created_at, updated_at"
+        )
+        .eq("arquivado", false)
+        .order("updated_at", { ascending: false })
+        .limit(1000);
+
+      if (!activeOrders) return;
+
+      const emailOrders = (activeOrders as any[]).filter(
+        (o) =>
+          !o.om_numero &&
+          !o.oc_numero &&
+          !o.nc_numero &&
+          !o.parent_order_id &&
+          o.status === "aguardando_aprovacao" &&
+          o.prova_email === true
+      );
+
+      const emailOrderIds = emailOrders.map((o) => o.id);
+      const approvalTimeMap = new Map<string, string>();
+      if (emailOrderIds.length > 0) {
+        const { data: histRows } = await supabase
+          .from("order_history")
+          .select("order_id, created_at")
+          .in("order_id", emailOrderIds)
+          .eq("status_novo", "aguardando_aprovacao")
+          .order("created_at", { ascending: false });
+
+        if (histRows) {
+          for (const h of histRows as any[]) {
+            if (!approvalTimeMap.has(h.order_id)) {
+              approvalTimeMap.set(h.order_id, h.created_at);
+            }
+          }
+        }
+      }
+
+      const mappedEmail: ProvaEmailEntry[] = emailOrders.map((o) => ({
+        order_id: o.id,
+        titulo: o.titulo,
+        cliente: o.cliente,
+        descricao: o.descricao || "",
+        vendedor: o.vendedor || null,
+        enviado_em: approvalTimeMap.get(o.id) || o.updated_at || o.created_at,
+        urgente: !!(o.urgente || o.urgente_impressao || o.urgente_acabamento || o.urgente_expedicao),
+        os_anterior: getEffectiveOsAnterior(o) || null,
+      }));
+      mappedEmail.sort((a, b) => b.enviado_em.localeCompare(a.enviado_em));
+      setProvasEmail(mappedEmail);
+
+      const digitalProofs = (activeOrders as any[])
+        .filter((o) => isProofDeliveryOrder(o))
+        .map((o): ProvaDigitalEntry => ({
+          order_id: o.id,
+          titulo: o.titulo,
+          cliente: o.cliente,
+          descricao: o.descricao || "",
+          vendedor: o.vendedor || null,
+          stage: getProvaStage(o),
+          updated_at: o.updated_at || o.created_at,
+          urgente: !!(o.urgente || o.urgente_impressao || o.urgente_acabamento || o.urgente_expedicao),
+        }))
+        .filter((p) => p.stage !== "devolvida");
+
+      digitalProofs.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+      setProvasDigitais(digitalProofs);
+    } catch (err) {
+      console.error("[PCP] Erro ao carregar posicionamento de provas:", err);
+    }
+  };
+
+  const fetchProvasPanelRef = useRef<() => Promise<void>>();
+  fetchProvasPanelRef.current = fetchProvasPanel;
+
   useEffect(() => {
     // Força re-leitura do CSV ao abrir o Painel limpando o cache de modificação.
     // Isso garante que o arquivo mais recente do SharePoint seja sempre lido
@@ -753,6 +857,7 @@ export default function PcpPage() {
     fetchLiberadas();
     fetchEmitidas();
     fetchExpedicao();
+    fetchProvasPanel();
     fetchSectorCounts();
 
     const unsubInc = subscribeOrdersIncremental((payload) => {
@@ -821,16 +926,19 @@ export default function PcpPage() {
           fetchLiberadasRef.current?.();
           fetchEmitidas();
           fetchExpedicaoRef.current?.();
+          fetchProvasPanelRef.current?.();
           fetchSectorCountsRef.current?.();
         }
       } else if (payload.eventType === "INSERT") {
         fetchEmitidas();
         fetchExpedicaoRef.current?.();
+        fetchProvasPanelRef.current?.();
         fetchSectorCountsRef.current?.();
       } else if (payload.eventType === "DELETE") {
         fetchLiberadasRef.current?.();
         fetchEmitidas();
         fetchExpedicaoRef.current?.();
+        fetchProvasPanelRef.current?.();
         fetchSectorCountsRef.current?.();
       }
     });
@@ -841,6 +949,7 @@ export default function PcpPage() {
         fetchLiberadasRef.current?.();
         fetchEmitidas();
         fetchExpedicaoRef.current?.();
+        fetchProvasPanelRef.current?.();
         fetchSectorCountsRef.current?.();
       }, 400);
     };
@@ -920,6 +1029,31 @@ export default function PcpPage() {
     const hoje = expedicao.filter(filterFn);
     return { hoje, anteriores: [] as ExpedicaoEntry[] };
   }, [expedicao, searchQuery, dayKey]);
+
+  const provasEmailFiltered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return provasEmail;
+    return provasEmail.filter(
+      (e) =>
+        e.titulo.toLowerCase().includes(q) ||
+        e.cliente.toLowerCase().includes(q) ||
+        e.descricao.toLowerCase().includes(q) ||
+        (e.vendedor || "").toLowerCase().includes(q)
+    );
+  }, [provasEmail, searchQuery]);
+
+  const provasDigitaisFiltered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return provasDigitais;
+    return provasDigitais.filter(
+      (e) =>
+        e.titulo.toLowerCase().includes(q) ||
+        e.cliente.toLowerCase().includes(q) ||
+        e.descricao.toLowerCase().includes(q) ||
+        (e.vendedor || "").toLowerCase().includes(q) ||
+        PROVA_STAGE_CONFIG[e.stage].label.toLowerCase().includes(q)
+    );
+  }, [provasDigitais, searchQuery]);
 
   // Contadores
   const totalEmitidasHoje = emitidasGrouped.hoje.length;
@@ -1205,15 +1339,37 @@ export default function PcpPage() {
             </h2>
           </div>
 
-          {/* SEÇÃO 1: HOJE */}
+          {/* SEÇÃO 1: HOJE / ANTERIORES (em guias) */}
           <div className="flex flex-col shrink-0 border-b border-blue-500/20">
             <div className="py-1 px-3 bg-blue-100/80 dark:bg-blue-950/40 border-b border-blue-500/20 flex items-center justify-center gap-2 shrink-0">
-              <span className="text-[11px] font-bold text-blue-900 dark:text-blue-300">
-                Hoje
-              </span>
-              <span className="text-[10px] font-black px-1.5 py-0.2 rounded-full bg-blue-600 text-white shadow-xs">
-                {emitidasGrouped.hoje.length}
-              </span>
+              <button
+                type="button"
+                onClick={() => setEmitidasTab("hoje")}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                  emitidasTab === "hoje"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "text-blue-900/70 dark:text-blue-300/70 hover:text-blue-900 dark:hover:text-blue-200"
+                }`}
+              >
+                <span>Hoje</span>
+                <span className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${emitidasTab === "hoje" ? "bg-white/20 text-white" : "bg-blue-600/20 text-blue-500"}`}>
+                  {emitidasGrouped.hoje.length}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setEmitidasTab("anteriores")}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                  emitidasTab === "anteriores"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "text-blue-900/70 dark:text-blue-300/70 hover:text-blue-900 dark:hover:text-blue-200"
+                }`}
+              >
+                <span>Anteriores</span>
+                <span className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${emitidasTab === "anteriores" ? "bg-white/20 text-white" : "bg-blue-600/20 text-blue-500"}`}>
+                  {emitidasGrouped.anteriores.length}
+                </span>
+              </button>
             </div>
 
             <div className="overflow-x-hidden max-h-[190px] sm:max-h-[210px] overflow-y-auto">
@@ -1244,14 +1400,14 @@ export default function PcpPage() {
                         Carregando...
                       </td>
                     </tr>
-                  ) : emitidasGrouped.hoje.length === 0 ? (
+                  ) : (emitidasTab === "hoje" ? emitidasGrouped.hoje : emitidasGrouped.anteriores).length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-4 text-center text-xs text-muted-foreground italic font-medium">
-                        Nenhuma OS
+                        {emitidasTab === "hoje" ? "Nenhuma OS" : "Nenhuma OS anterior"}
                       </td>
                     </tr>
                   ) : (
-                    emitidasGrouped.hoje.map((e) => (
+                    (emitidasTab === "hoje" ? emitidasGrouped.hoje : emitidasGrouped.anteriores).map((e) => (
                       <tr
                         key={`${e.order_id}-${e.created_at}`}
                         className={`hover:bg-blue-500/10 transition-colors ${
@@ -1308,14 +1464,14 @@ export default function PcpPage() {
             </div>
           </div>
 
-          {/* SEÇÃO 2: ANTERIORES */}
+          {/* SEÇÃO 2: PROVAS POR E-MAIL (somente marcadas como prova_email em aguardando_aprovacao) */}
           <div className="flex flex-col flex-1 min-h-0">
             <div className="py-1 px-3 bg-blue-100/80 dark:bg-blue-950/40 border-b border-blue-500/20 flex items-center justify-center gap-2 shrink-0">
-              <span className="text-[11px] font-bold text-blue-900 dark:text-blue-300">
-                Anteriores
+              <span className="text-[11px] font-bold uppercase text-blue-900 dark:text-blue-300">
+                PROVAS POR E-MAIL
               </span>
               <span className="text-[10px] font-black px-1.5 py-0.2 rounded-full bg-blue-600 text-white shadow-xs">
-                {emitidasGrouped.anteriores.length}
+                {provasEmailFiltered.length}
               </span>
             </div>
 
@@ -1344,19 +1500,19 @@ export default function PcpPage() {
                     <tr>
                       <td colSpan={6} className="py-6 text-center text-xs text-muted-foreground">
                         <RefreshCw className="h-4 w-4 animate-spin inline mr-1.5 text-blue-500" />
-                        Carregando anteriores...
+                        Carregando provas por e-mail...
                       </td>
                     </tr>
-                  ) : emitidasGrouped.anteriores.length === 0 ? (
+                  ) : provasEmailFiltered.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-6 text-center text-xs text-muted-foreground italic font-medium">
-                        Nenhuma OS anterior
+                        Nenhuma prova por e-mail aguardando aprovação
                       </td>
                     </tr>
                   ) : (
-                    emitidasGrouped.anteriores.map((e) => (
+                    provasEmailFiltered.map((e) => (
                       <tr
-                        key={`${e.order_id}-${e.created_at}`}
+                        key={`${e.order_id}-${e.enviado_em}`}
                         className={`hover:bg-blue-500/10 transition-colors ${
                           e.urgente ? "bg-rose-500/10 text-rose-600 dark:text-rose-300 font-semibold" : ""
                         }`}
@@ -1370,15 +1526,6 @@ export default function PcpPage() {
                                 title={`Repetição da O.S. Anterior: #${e.os_anterior}`}
                               >
                                 REP
-                              </span>
-                            )}
-                            {!!e.related_orders_count && e.related_orders_count > 0 && (
-                              <span
-                                className="shrink-0 px-1 py-0.2 rounded text-[8px] bg-amber-500/20 text-amber-600 dark:text-amber-300 border border-amber-500/40 font-mono font-bold tracking-tight inline-flex items-center gap-0.5"
-                                title={`${e.related_orders_count} O.S. vinculada(s)`}
-                              >
-                                <Link2 className="h-2.5 w-2.5" />
-                                {e.related_orders_count}
                               </span>
                             )}
                             {e.urgente && (
@@ -1398,10 +1545,10 @@ export default function PcpPage() {
                           {e.vendedor || "—"}
                         </td>
                         <td className="py-1.5 px-1 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
-                          {formatPcpDateOnly(e.created_at)}
+                          {formatPcpDateOnly(e.enviado_em)}
                         </td>
                         <td className="py-1.5 pr-2 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
-                          {formatPcpDate(e.created_at, true)}
+                          {formatPcpDate(e.enviado_em, true)}
                         </td>
                       </tr>
                     ))
@@ -1426,15 +1573,37 @@ export default function PcpPage() {
             </h2>
           </div>
 
-          {/* SEÇÃO 1: HOJE */}
+          {/* SEÇÃO 1: HOJE / ANTERIORES (em guias) */}
           <div className="flex flex-col shrink-0 border-b border-emerald-500/20">
             <div className="py-1 px-3 bg-emerald-100/80 dark:bg-emerald-950/40 border-b border-emerald-500/20 flex items-center justify-center gap-2 shrink-0">
-              <span className="text-[11px] font-bold text-emerald-900 dark:text-emerald-300">
-                Hoje
-              </span>
-              <span className="text-[10px] font-black px-1.5 py-0.2 rounded-full bg-emerald-600 text-white shadow-xs">
-                {liberadasGrouped.hoje.length}
-              </span>
+              <button
+                type="button"
+                onClick={() => setLiberadasTab("hoje")}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                  liberadasTab === "hoje"
+                    ? "bg-emerald-600 text-white shadow-xs"
+                    : "text-emerald-900/70 dark:text-emerald-300/70 hover:text-emerald-900 dark:hover:text-emerald-200"
+                }`}
+              >
+                <span>Hoje</span>
+                <span className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${liberadasTab === "hoje" ? "bg-white/20 text-white" : "bg-emerald-600/20 text-emerald-500"}`}>
+                  {liberadasGrouped.hoje.length}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLiberadasTab("anteriores")}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                  liberadasTab === "anteriores"
+                    ? "bg-emerald-600 text-white shadow-xs"
+                    : "text-emerald-900/70 dark:text-emerald-300/70 hover:text-emerald-900 dark:hover:text-emerald-200"
+                }`}
+              >
+                <span>Anteriores</span>
+                <span className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${liberadasTab === "anteriores" ? "bg-white/20 text-white" : "bg-emerald-600/20 text-emerald-500"}`}>
+                  {liberadasGrouped.anteriores.length}
+                </span>
+              </button>
             </div>
 
             <div className="overflow-x-hidden max-h-[190px] sm:max-h-[210px] overflow-y-auto">
@@ -1465,14 +1634,14 @@ export default function PcpPage() {
                         Carregando...
                       </td>
                     </tr>
-                  ) : liberadasGrouped.hoje.length === 0 ? (
+                  ) : (liberadasTab === "hoje" ? liberadasGrouped.hoje : liberadasGrouped.anteriores).length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-4 text-center text-xs text-muted-foreground italic font-medium">
-                        Nenhuma OS
+                        {liberadasTab === "hoje" ? "Nenhuma OS" : "Nenhuma OS anterior"}
                       </td>
                     </tr>
                   ) : (
-                    liberadasGrouped.hoje.map((e) => {
+                    (liberadasTab === "hoje" ? liberadasGrouped.hoje : liberadasGrouped.anteriores).map((e) => {
                       const isRecent = isToday(parseISO(e.chegou_em)) && (Date.now() - new Date(e.chegou_em).getTime()) < 1800000;
                       return (
                         <tr
@@ -1527,14 +1696,14 @@ export default function PcpPage() {
             </div>
           </div>
 
-          {/* SEÇÃO 2: ANTERIORES */}
+          {/* SEÇÃO 2: PROVAS DIGITAIS (status em tempo real da Gestão de Provas) */}
           <div className="flex flex-col flex-1 min-h-0">
             <div className="py-1 px-3 bg-emerald-100/80 dark:bg-emerald-950/40 border-b border-emerald-500/20 flex items-center justify-center gap-2 shrink-0">
-              <span className="text-[11px] font-bold text-emerald-900 dark:text-emerald-300">
-                Anteriores
+              <span className="text-[11px] font-bold uppercase text-emerald-900 dark:text-emerald-300">
+                PROVAS DIGITAIS
               </span>
               <span className="text-[10px] font-black px-1.5 py-0.2 rounded-full bg-emerald-600 text-white shadow-xs">
-                {liberadasGrouped.anteriores.length}
+                {provasDigitaisFiltered.length}
               </span>
             </div>
 
@@ -1542,8 +1711,8 @@ export default function PcpPage() {
               <table className="w-full text-left text-[11px] table-fixed select-none">
                 <colgroup>
                   <col className="w-[14%]" />
-                  <col className="w-[25%]" />
-                  <col className="w-[25%]" />
+                  <col className="w-[23%]" />
+                  <col className="w-[27%]" />
                   <col className="w-[13%]" />
                   <col className="w-[12%]" />
                   <col className="w-[11%]" />
@@ -1552,7 +1721,7 @@ export default function PcpPage() {
                   <tr>
                     <th className="py-1.5 pl-2 text-left truncate">OS</th>
                     <th className="py-1.5 px-1 text-left truncate">CLIENTE</th>
-                    <th className="py-1.5 px-1 text-left truncate">DESCRIÇÃO</th>
+                    <th className="py-1.5 px-1 text-left truncate">ETAPA</th>
                     <th className="py-1.5 px-1 text-left truncate text-white dark:text-white">VENDEDOR</th>
                     <th className="py-1.5 px-1 text-right truncate text-white dark:text-white">DATA</th>
                     <th className="py-1.5 pr-2 text-right truncate text-white dark:text-white">HORA</th>
@@ -1563,67 +1732,48 @@ export default function PcpPage() {
                     <tr>
                       <td colSpan={6} className="py-6 text-center text-xs text-muted-foreground">
                         <RefreshCw className="h-4 w-4 animate-spin inline mr-1.5 text-emerald-500" />
-                        Carregando anteriores...
+                        Carregando provas digitais...
                       </td>
                     </tr>
-                  ) : liberadasGrouped.anteriores.length === 0 ? (
+                  ) : provasDigitaisFiltered.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-6 text-center text-xs text-muted-foreground italic font-medium">
-                        Nenhuma OS anterior
+                        Nenhuma prova digital ativa
                       </td>
                     </tr>
                   ) : (
-                    liberadasGrouped.anteriores.map((e) => (
-                      <tr
-                        key={`${e.order_id}-${e.chegou_em}`}
-                        className={`hover:bg-emerald-500/10 transition-colors ${
-                          e.urgente ? "bg-rose-500/10 text-rose-600 dark:text-rose-300 font-semibold" : ""
-                        }`}
-                      >
-                        <td className="py-1.5 pl-2 font-bold text-emerald-600 dark:text-emerald-400 truncate">
-                          <div className="flex items-center gap-1 min-w-0 truncate">
-                            <span className="truncate">{cleanOsTitle(e.titulo)}</span>
-                            {e.os_anterior && (
-                              <span
-                                className="shrink-0 px-1 py-0.2 rounded text-[8px] bg-amber-500/20 text-amber-600 dark:text-amber-300 border border-amber-500/40 font-mono font-bold tracking-tight inline-flex items-center"
-                                title={`Repetição da O.S. Anterior: #${e.os_anterior}`}
-                              >
-                                REP
-                              </span>
-                            )}
-                            {!!e.related_orders_count && e.related_orders_count > 0 && (
-                              <span
-                                className="shrink-0 px-1 py-0.2 rounded text-[8px] bg-amber-500/20 text-amber-600 dark:text-amber-300 border border-amber-500/40 font-mono font-bold tracking-tight inline-flex items-center gap-0.5"
-                                title={`${e.related_orders_count} O.S. vinculada(s)`}
-                              >
-                                <Link2 className="h-2.5 w-2.5" />
-                                {e.related_orders_count}
-                              </span>
-                            )}
-                            {e.urgente && (
-                              <span className="shrink-0 text-[8.5px] text-rose-500 font-extrabold" title="Urgente">
-                                🚨
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-1.5 px-1 font-semibold text-foreground truncate" title={e.cliente}>
-                          {e.cliente}
-                        </td>
-                        <td className="py-1.5 px-1 text-muted-foreground dark:text-slate-300 truncate" title={e.descricao}>
-                          {e.descricao || "—"}
-                        </td>
-                        <td className="py-1.5 px-1 text-white dark:text-white font-medium truncate" title={e.vendedor || ""}>
-                          {e.vendedor || "—"}
-                        </td>
-                        <td className="py-1.5 px-1 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
-                          {formatPcpDateOnly(e.chegou_em)}
-                        </td>
-                        <td className="py-1.5 pr-2 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
-                          {formatPcpDate(e.chegou_em, true)}
-                        </td>
-                      </tr>
-                    ))
+                    provasDigitaisFiltered.map((e) => {
+                      const stageCfg = PROVA_STAGE_CONFIG[e.stage];
+                      return (
+                        <tr
+                          key={e.order_id}
+                          className={`hover:bg-emerald-500/10 transition-colors ${
+                            e.urgente ? "bg-rose-500/10 text-rose-600 dark:text-rose-300 font-semibold" : ""
+                          }`}
+                        >
+                          <td className="py-1.5 pl-2 font-mono font-bold text-sky-400 truncate">
+                            {cleanOsTitle(e.titulo)}
+                          </td>
+                          <td className="py-1.5 px-1 font-semibold text-foreground truncate" title={e.cliente}>
+                            {e.cliente}
+                          </td>
+                          <td className="py-1.5 px-1 truncate">
+                            <Badge variant="outline" className={`text-[9px] px-1.5 py-0 font-semibold whitespace-nowrap ${stageCfg.badgeClass}`}>
+                              {stageCfg.label}
+                            </Badge>
+                          </td>
+                          <td className="py-1.5 px-1 text-white dark:text-white font-medium truncate" title={e.vendedor || ""}>
+                            {e.vendedor || "—"}
+                          </td>
+                          <td className="py-1.5 px-1 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
+                            {formatPcpDateOnly(e.updated_at)}
+                          </td>
+                          <td className="py-1.5 pr-2 text-right text-white dark:text-white font-mono text-[10px] whitespace-nowrap truncate">
+                            {formatPcpDate(e.updated_at, true)}
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
