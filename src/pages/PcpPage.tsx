@@ -740,14 +740,18 @@ export default function PcpPage() {
 
   const fetchProvasPanel = async () => {
     try {
-      const { data: activeOrders } = await (supabase.from("orders") as any)
+      const { data: activeOrders, error } = await (supabase.from("orders") as any)
         .select(
-          "id, titulo, cliente, descricao, vendedor, status, setor, setor_status, status_entrega, tipo_entrega, prova_email, prova_digital, is_prova_entrega, arquivado, urgente, urgente_impressao, urgente_acabamento, urgente_expedicao, os_anterior, observacao, parent_order_id, om_numero, oc_numero, nc_numero, created_at, updated_at"
+          "id, titulo, cliente, descricao, vendedor, status, setor, setor_status, status_entrega, tipo_entrega, prova_email, prova_digital, arquivado, urgente, urgente_impressao, urgente_acabamento, urgente_expedicao, os_anterior, observacao, parent_order_id, om_numero, oc_numero, nc_numero, created_at, updated_at"
         )
         .eq("arquivado", false)
         .order("updated_at", { ascending: false })
         .limit(1000);
 
+      if (error) {
+        console.error("[PCP] Erro na query de provas:", error);
+        return;
+      }
       if (!activeOrders) return;
 
       const emailOrders = (activeOrders as any[]).filter(
