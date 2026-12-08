@@ -1111,7 +1111,7 @@ export default function PcpPage() {
 
   const digitalTheme = getBoxColorTheme(sectorCounts.digital, 11);
   const preTheme = getBoxColorTheme(sectorCounts.preImpressao, 16);
-  const prodTheme = getBoxColorTheme(sectorCounts.producao, 11);
+  const prodTheme = getBoxColorTheme(sectorCounts.producao, 121, 71);
   const expTheme = getBoxColorTheme(totalExpedicaoHoje, 21, 11);
 
   // Conteúdo principal
