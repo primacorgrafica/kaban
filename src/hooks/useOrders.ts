@@ -903,14 +903,25 @@ export function useOrders() {
     });
 
     // No Kanban de Pré-Impressão, garante que a O.S. movida tenha seu setor/setor_status desvinculados
-    // e seu updated_at atualizado, evitando que fique presa em estados legados
+    // e seu updated_at atualizado, evitando que fique presa em estados legados.
+    // Se saiu de "aguardando_prova" (Produzindo Prova), limpa urgente_prova automaticamente.
+    const leavingProva = oldStatus === "aguardando_prova" && newStatus !== "aguardando_prova" && Boolean(currentOrder.urgente_prova);
+    const hasOtherUrgency = Boolean(
+      currentOrder.urgente_impressao || currentOrder.urgente_acabamento || currentOrder.urgente_expedicao
+    );
+    const movePayload: Record<string, any> = {
+      setor: null,
+      setor_status: null,
+      updated_at: new Date().toISOString(),
+    };
+    if (leavingProva) {
+      movePayload.urgente_prova = false;
+      movePayload.urgente = hasOtherUrgency;
+    }
+
     void supabase
       .from("orders")
-      .update({
-        setor: null,
-        setor_status: null,
-        updated_at: new Date().toISOString(),
-      })
+      .update(movePayload)
       .eq("id", id);
     const hasResidualRevTag = effectiveRevisao === 0 && Boolean(currentOrder.observacao && /\[REV/i.test(currentOrder.observacao));
     if (isRevChanged || hasResidualRevTag) {

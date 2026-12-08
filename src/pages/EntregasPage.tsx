@@ -1372,7 +1372,15 @@ export default function EntregasPage() {
                       const statusEntregaKey = (order.status_entrega || "pendente") as DeliveryStatus;
                       const statusConfig =
                         DELIVERY_STATUS_CONFIG[statusEntregaKey] || DELIVERY_STATUS_CONFIG.pendente;
-                      const isPriority = Boolean(order.rota_prioridade || order.urgente);
+                      const isOnlyProvaUrgent = Boolean(
+                        order.urgente_prova &&
+                        !order.urgente_impressao &&
+                        !order.urgente_acabamento &&
+                        !order.urgente_expedicao &&
+                        order.status !== "aguardando_prova"
+                      );
+                      const isEffectiveUrgent = Boolean(order.urgente) && !isOnlyProvaUrgent;
+                      const isPriority = Boolean(order.rota_prioridade || isEffectiveUrgent);
                       const isStopChecked = stop.allOrderIds.every((id) => selectedRowIds.has(id));
 
                       return (
