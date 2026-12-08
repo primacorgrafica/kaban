@@ -102,3 +102,82 @@ export function formatBusinessDuration(ms: number): string {
   if (hours > 0) return `${hours}h ${minutes}min`;
   return `${minutes}min`;
 }
+
+const REPORT_WORK_START_HOUR = 8;
+const REPORT_WORK_END_HOUR = 18;
+
+/**
+ * Calcula a duração em milissegundos entre duas datas considerando apenas
+ * horário comercial (seg–sex, 08:00–18:00).
+ */
+export function calcBusinessMs(startInput: string | Date, endInput: string | Date): number {
+  const start = typeof startInput === "string" ? new Date(startInput) : new Date(startInput.getTime());
+  const end = typeof endInput === "string" ? new Date(endInput) : new Date(endInput.getTime());
+
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
+    return 0;
+  }
+
+  let totalMs = 0;
+  const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  const endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+
+  let safety = 0;
+  while (cursor <= endDay && safety < 400) {
+    safety++;
+    const dayOfWeek = cursor.getDay();
+    if (dayOfWeek >= 1 && dayOfWeek <= 5) {
+      const workStart = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate(), REPORT_WORK_START_HOUR, 0, 0, 0);
+      const workEnd = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate(), REPORT_WORK_END_HOUR, 0, 0, 0);
+
+      const effectiveStart = start > workStart ? start : workStart;
+      const effectiveEnd = end < workEnd ? end : workEnd;
+
+      if (effectiveEnd > effectiveStart) {
+        totalMs += effectiveEnd.getTime() - effectiveStart.getTime();
+      }
+    }
+    cursor.setDate(cursor.getDate() + 1);
+  }
+
+  return totalMs;
+}
+
+export interface DurationStats {
+  min: number | null;
+  max: number | null;
+  avg: number | null;
+  count: number;
+}
+
+export function computeDurationStats(durations: number[]): DurationStats {
+  const valid = durations.filter((d) => Number.isFinite(d) && d >= 0);
+  if (valid.length === 0) {
+    return { min: null, max: null, avg: null, count: 0 };
+  }
+  let min = valid[0];
+  let max = valid[0];
+  let sum = 0;
+  for (const d of valid) {
+    if (d < min) min = d;
+    if (d > max) max = d;
+    sum += d;
+  }
+  return {
+    min,
+    max,
+    avg: Math.round(sum / valid.length),
+    count: valid.length,
+  };
+}
+
+export function formatDurationMs(ms: number | null): string {
+  if (ms === null || !Number.isFinite(ms) || ms < 0) return "—";
+  const totalMinutes = Math.round(ms / 60000);
+  if (totalMinutes < 1) return "< 1m";
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours === 0) return `${minutes}m`;
+  if (minutes === 0) return `${hours}h`;
+  return `${hours}h ${minutes}m`;
+}

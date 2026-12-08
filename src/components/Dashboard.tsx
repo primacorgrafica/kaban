@@ -10,6 +10,8 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PreImpressaoTab } from "./PreImpressaoTab";
+import { PreimpressaoReportTab } from "./PreimpressaoReportTab";
+import { useAuth } from "@/hooks/useAuth";
 import { OrderDetailDialog } from "./OrderDetailDialog";
 import { getOrderRevision, cleanObservationRevision } from "@/lib/orderRevision";
 import { OffsetIcon } from "./icons/OffsetIcon";
@@ -54,6 +56,8 @@ interface DashboardProps {
 const ITEMS_PER_PAGE = 12;
 
 export function Dashboard({ orders, archivedCount }: DashboardProps) {
+  const { isAdmin, role } = useAuth();
+  const canViewPreimpressaoReport = isAdmin || role === "coordenador";
   const [backupLoading, setBackupLoading] = useState(false);
   const [restoreLoading, setRestoreLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1108,6 +1112,7 @@ export function Dashboard({ orders, archivedCount }: DashboardProps) {
               { id: "sla", label: "Lead Time & SLA", icon: Timer },
               { id: "pre-impressao", label: "Métricas Pré-Impressão", icon: BarChart3 },
               { id: "suprimentos", label: "Suprimentos", icon: Layers, badge: `${supplyStats.sent}/${supplyStats.total}` },
+              ...(canViewPreimpressaoReport ? [{ id: "relatorio-pre", label: "Relatório Pré", icon: BarChart3 }] : []),
               { id: "avisos", label: "Avisos", icon: Bell, count: avisos.length },
               { id: "backup", label: "Backup & Exportações", icon: DatabaseBackup },
             ].map((tab) => {
@@ -2931,6 +2936,18 @@ export function Dashboard({ orders, archivedCount }: DashboardProps) {
             <PreImpressaoTab />
           </motion.div>
         </TabsContent>
+
+        {canViewPreimpressaoReport && (
+          <TabsContent value="relatorio-pre" className="m-0 focus-visible:outline-none">
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22 }}
+            >
+              <PreimpressaoReportTab />
+            </motion.div>
+          </TabsContent>
+        )}
 
         {/* TAB 5: AVISOS & COMUNICADOS */}
         <TabsContent value="avisos" className="space-y-4 m-0 focus-visible:outline-none">
