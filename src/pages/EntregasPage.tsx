@@ -1396,8 +1396,8 @@ export default function EntregasPage() {
                     <TableHead className="whitespace-nowrap min-w-[200px]">Endereço</TableHead>
                     <TableHead className="whitespace-nowrap w-[100px]">Região</TableHead>
                     <TableHead className="whitespace-nowrap w-[74px]">Tipo</TableHead>
-                    <TableHead className="whitespace-nowrap w-[125px]">Status Entrega</TableHead>
-                    <TableHead className="whitespace-nowrap w-[78px]">Atribuir</TableHead>
+                    <TableHead className="whitespace-nowrap w-[138px]">Status Entrega</TableHead>
+                    <TableHead className="whitespace-nowrap w-[86px]">Atribuir</TableHead>
                     <TableHead className="whitespace-nowrap w-[56px] text-center">Ações</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -1752,7 +1752,7 @@ export default function EntregasPage() {
 
                           {/* 12. Status Entrega (Alteração manual via dropdown + atribuição de entregador) */}
                           <TableCell className="whitespace-nowrap text-xs">
-                            <div className="flex items-center gap-1.5 max-w-[175px]">
+                            <div className="flex items-center gap-1 overflow-hidden">
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                   <button
@@ -1767,7 +1767,7 @@ export default function EntregasPage() {
                                         statusConfig.badgeClass
                                       )}
                                     >
-                                      {statusConfig.label} ▾
+                                      {statusEntregaKey === "pendente" ? "Aguardando" : statusConfig.label} ▾
                                     </Badge>
                                   </button>
                                 </DropdownMenuTrigger>
