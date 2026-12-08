@@ -414,11 +414,17 @@ function OrderCardImpl({ order, orderIndex, totalOrders, onUpdate, onMove, onArc
     setEditing(false);
   };
 
-  const isUrgent = order.urgente;
-  const isUrgentProva = order.urgente_prova;
+  const isUrgentProva = Boolean(order.urgente_prova) && order.status === "aguardando_prova";
   const isUrgentImpressao = order.urgente_impressao;
   const isUrgentAcabamento = order.urgente_acabamento;
   const isUrgentExpedicao = order.urgente_expedicao;
+  const isOnlyStaleProvaUrgent =
+    Boolean(order.urgente_prova) &&
+    order.status !== "aguardando_prova" &&
+    !isUrgentImpressao &&
+    !isUrgentAcabamento &&
+    !isUrgentExpedicao;
+  const isUrgent = isOnlyStaleProvaUrgent ? false : order.urgente;
   const isArquivoLiberado = order.status === "arquivo_liberado";
   const shouldBlinkCard = isNearDeadline && !isUrgent;
   const shouldBlinkUrgentBanner = isUrgent && !isArquivoLiberado;

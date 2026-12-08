@@ -236,16 +236,22 @@ function ProductionCardImpl({
   const canTogglePriority = !readOnly && isOrderInProduction(order);
   const isExpedicaoCopy = department.id === "expedicao" && !!order.parent_order_id;
   // Sector-specific urgency
-  const isUrgentProva = order.urgente_prova;
+  const isUrgentProva = Boolean(order.urgente_prova) && order.status === "aguardando_prova";
   const isUrgentImpressao = order.urgente_impressao;
   const isUrgentAcabamento = order.urgente_acabamento;
   const isUrgentExpedicao = order.urgente_expedicao;
-  const isUrgent = order.urgente;
+  const isOnlyStaleProvaUrgent =
+    Boolean(order.urgente_prova) &&
+    order.status !== "aguardando_prova" &&
+    !isUrgentImpressao &&
+    !isUrgentAcabamento &&
+    !isUrgentExpedicao;
+  const isUrgent = isOnlyStaleProvaUrgent ? false : order.urgente;
   const sectorUrgent = isSpecialOrder
-    ? order.urgente
+    ? isUrgent
     : (department.id === "expedicao" && isUrgentExpedicao) ||
-      (department.id === "qualidade" && order.urgente) ||
-      order.urgente;
+      (department.id === "qualidade" && isUrgent) ||
+      isUrgent;
   const shouldBlink = sectorUrgent || isNearDeadline;
 
   // Slow-approval alert for Embalagens (desenvolvimento) when in Aguard. Aprovação

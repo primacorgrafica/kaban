@@ -2630,7 +2630,12 @@ export function Dashboard({ orders, archivedCount }: DashboardProps) {
                     </TableRow>
                   ) : (
                     paginatedOrders.map((o) => {
-                      const isUrgent = o.urgente || o.urgente_prova || o.urgente_impressao || o.urgente_acabamento || o.urgente_expedicao;
+                      const effectiveUrgentProva = Boolean(o.urgente_prova) && o.status === "aguardando_prova";
+                      const hasOtherUrgency = Boolean(o.urgente_impressao || o.urgente_acabamento || o.urgente_expedicao);
+                      const isUrgent =
+                        hasOtherUrgency ||
+                        effectiveUrgentProva ||
+                        (Boolean(o.urgente) && !o.urgente_prova);
                       const dept = o.setor ? DEPARTMENT_MAP[o.setor as Department] : null;
                       const setorLabel = dept ? dept.label : "Pré-Impressão";
                       const statusLabel = dept
