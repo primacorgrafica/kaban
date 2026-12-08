@@ -51,7 +51,6 @@ interface OrderRow {
   status: string;
   created_at: string;
   observacao?: string | null;
-  responsavel?: string | null;
 }
 
 interface ProfileRow {
@@ -98,7 +97,7 @@ export function usePreimpressaoReport(periodType: ReportPeriodType, referenceDat
           .limit(10000),
         supabase
           .from("orders")
-          .select("id, titulo, cliente, status, created_at, observacao, responsavel")
+          .select("id, titulo, cliente, status, created_at, observacao")
           .gte("updated_at", lookbackStart)
           .limit(5000),
         supabase
@@ -234,7 +233,7 @@ export function usePreimpressaoReport(periodType: ReportPeriodType, referenceDat
           // Operadores: Preparação (preparacao -> próximo status)
           if (ev.status_novo === "preparacao" && nextEv && inPeriod(nextEv.created_at)) {
             const opId = nextEv.alterado_por || ev.alterado_por;
-            const opName = ((opId ? profileMap.get(opId) : null) || ord?.responsavel || "Não identificado").trim();
+            const opName = ((opId ? profileMap.get(opId) : null) || "Não identificado").trim();
             if (!opStatsMap.has(opName)) {
               opStatsMap.set(opName, { osIds: new Set(), durations: [] });
             }
