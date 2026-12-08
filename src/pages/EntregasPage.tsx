@@ -405,7 +405,7 @@ export default function EntregasPage() {
       );
     }
 
-    // 6. Ordenação padrão: por Data Entrega (ascendente)
+    // 6. Ordenação padrão: por Data Entrega (decrescente — mais novas primeiro)
     // Se "prioridadesPrimeiro" estiver ativo: ordens prioritárias no topo
     list.sort((a, b) => {
       if (prioridadesPrimeiro) {
@@ -425,14 +425,15 @@ export default function EntregasPage() {
       if (!aHasDate && bHasDate) return 1;
 
       if (aHasDate && bHasDate) {
-        const dateCmp = aDate!.localeCompare(bDate!);
+        const dateCmp = bDate!.localeCompare(aDate!);
         if (dateCmp !== 0) return dateCmp;
       }
 
-      const clientCmp = a.cliente.localeCompare(b.cliente);
-      if (clientCmp !== 0) return clientCmp;
+      const aTs = a.updated_at || a.created_at || "";
+      const bTs = b.updated_at || b.created_at || "";
+      if (aTs !== bTs) return bTs.localeCompare(aTs);
 
-      return a.titulo.localeCompare(b.titulo, undefined, { numeric: true });
+      return b.titulo.localeCompare(a.titulo, undefined, { numeric: true });
     });
 
     return list;
@@ -787,44 +788,10 @@ export default function EntregasPage() {
           </div>
         </div>
 
-        {/* Barra de Filtros da Fase 2 (Vendedor, Data de Entrega de/até, Status de Entrega, Prioridades) */}
+        {/* Barra de Filtros (Data rápida + Datas pontuais + Prioridades) */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg border border-border bg-card/60 flex-wrap">
           <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:flex-wrap flex-1">
-            {/* 1. Filtro por Vendedor */}
-            <Select value={filterVendedor} onValueChange={setFilterVendedor}>
-              <SelectTrigger className="h-8 text-xs w-full sm:w-[145px]">
-                <SelectValue placeholder="Vendedor" />
-              </SelectTrigger>
-              <SelectContent className="max-h-60">
-                <SelectItem value="ALL" className="text-xs">
-                  Todos Vendedores
-                </SelectItem>
-                {availableVendedores.map((v) => (
-                  <SelectItem key={v} value={v} className="text-xs">
-                    {v}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {/* 2. Filtro por Status de Entrega */}
-            <Select value={filterStatusEntrega} onValueChange={setFilterStatusEntrega}>
-              <SelectTrigger className="h-8 text-xs w-full sm:w-[175px]">
-                <SelectValue placeholder="Status Entrega" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL" className="text-xs">
-                  Todos os Status
-                </SelectItem>
-                {DELIVERY_STATUS_ORDER.map((st) => (
-                  <SelectItem key={st} value={st} className="text-xs">
-                    {DELIVERY_STATUS_CONFIG[st].label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {/* 2.5 Filtro rápido por Data de Entrega */}
+            {/* 1. Filtro rápido por Data de Entrega */}
             <Select value={filterQuickDate} onValueChange={setFilterQuickDate}>
               <SelectTrigger className="h-8 text-xs w-full sm:w-[155px]">
                 <SelectValue placeholder="Data de Entrega" />
@@ -838,29 +805,7 @@ export default function EntregasPage() {
               </SelectContent>
             </Select>
 
-            {/* 3. Filtro por Data de Entrega (De / Até) */}
-            <div className="col-span-2 sm:col-span-1 flex items-center gap-1.5">
-              <span className="text-[11px] text-muted-foreground shrink-0">Entrega:</span>
-              <Input
-                type="date"
-                value={filterDateFrom}
-                onChange={(e) => setFilterDateFrom(e.target.value)}
-                placeholder="De"
-                className="h-8 text-xs flex-1 sm:w-[125px] sm:flex-none px-2"
-                title="Data de Entrega inicial"
-              />
-              <span className="text-muted-foreground text-xs shrink-0">até</span>
-              <Input
-                type="date"
-                value={filterDateTo}
-                onChange={(e) => setFilterDateTo(e.target.value)}
-                placeholder="Até"
-                className="h-8 text-xs flex-1 sm:w-[125px] sm:flex-none px-2"
-                title="Data de Entrega final"
-              />
-            </div>
-
-            {/* 4. Multi-select de Datas Específicas */}
+            {/* 2. Multi-select de Datas Pontuais */}
             <Popover>
               <PopoverTrigger asChild>
                 <Button variant="outline" size="sm" className="h-8 text-xs px-2.5">
