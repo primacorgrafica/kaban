@@ -2016,23 +2016,24 @@ export default function PcpPage() {
                           }`}
                         >
                           <td className="py-1.5 pl-2 font-bold text-violet-600 dark:text-violet-400 truncate">
-                            <div className="flex items-center gap-1 min-w-0 truncate">
-                              <span className="truncate">{cleanOsTitle(e.titulo)}</span>
+                            <div className="flex items-center gap-1.5 min-w-0 truncate">
                               {e.status_entrega === "entregue" ? (
                                 <span
-                                  className="shrink-0 px-1 py-0.2 rounded text-[8px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border border-emerald-500/40 font-bold tracking-tight inline-flex items-center"
+                                  className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"
                                   title={e.entregue_para ? `Entregue para: ${e.entregue_para}` : "Entregue"}
-                                >
-                                  ENTREGUE
-                                </span>
+                                />
                               ) : e.status_entrega === "em_rota" ? (
                                 <span
-                                  className="shrink-0 px-1 py-0.2 rounded text-[8px] bg-blue-500/20 text-blue-600 dark:text-blue-300 border border-blue-500/40 font-bold tracking-tight inline-flex items-center"
+                                  className="w-2 h-2 rounded-full bg-orange-500 shrink-0"
                                   title="Em rota"
-                                >
-                                  ROTA
-                                </span>
+                                />
+                              ) : e.status_entrega === "insucesso" || e.status_entrega === "nao_entregue" ? (
+                                <span
+                                  className="w-2 h-2 rounded-full bg-rose-500 shrink-0"
+                                  title="Insucesso"
+                                />
                               ) : null}
+                              <span className="truncate">{cleanOsTitle(e.titulo)}</span>
                               {e.os_anterior && (
                                 <span
                                   className="shrink-0 px-1 py-0.2 rounded text-[8px] bg-amber-500/20 text-amber-600 dark:text-amber-300 border border-amber-500/40 font-mono font-bold tracking-tight inline-flex items-center"
