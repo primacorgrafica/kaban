@@ -2,7 +2,7 @@ import { getOrderRevision } from "@/lib/orderRevision";
 import { formatVendedorNome } from "@/lib/vendedores";
 import { getEffectiveOsAnterior } from "@/lib/orderAnterior";
 import { useState, useEffect, memo } from "react";
-import { getProcessoCor, sortAndFilterProcessos, SPECIAL_SUPPLIES, isSpecialSupplyActive, isSpecialSupplySent, toggleSpecialSupplySent, getSpecialSupplyDetails, getSpecialSupplyBadgeClasses, formatSafeDate } from "@/lib/processos";
+import { getProcessoCor, sortAndFilterProcessos, SPECIAL_SUPPLIES, isSpecialSupplyActive, isSpecialSupplySent, toggleSpecialSupplySent, toggleSpecialSupplyActive, getSpecialSupplyCustomText, setSpecialSupplyCustomText, getSpecialSupplyDetails, getSpecialSupplyBadgeClasses, formatSafeDate } from "@/lib/processos";
 import { Order } from "@/types/order";
 import { DepartmentConfig, DepartmentStatusConfig, DEPARTMENTS, Department } from "@/types/production";
 import { format } from "date-fns";
@@ -154,6 +154,7 @@ function ProductionCardImpl({
     urgente_acabamento: order.urgente_acabamento || false,
     urgente_expedicao: order.urgente_expedicao || false,
     prazo: order.prazo ? order.prazo.slice(0, 16) : "",
+    processos: order.processos || ([] as string[]),
   });
 
   const [expData, setExpData] = useState({
@@ -314,6 +315,7 @@ function ProductionCardImpl({
       urgente_acabamento: editData.urgente_acabamento,
       urgente_expedicao: editData.urgente_expedicao,
       prazo: editData.prazo ? new Date(editData.prazo).toISOString() : null,
+      processos: editData.processos,
     });
     setEditing(false);
   };
@@ -1429,6 +1431,84 @@ function ProductionCardImpl({
                   </div>
                 )}
               </div>
+
+              {/* Suprimentos & Materiais (sincroniza Pantone / Outros com Compras automaticamente) */}
+              <div className="space-y-2 p-3 rounded-xl border border-border bg-muted/20">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <Label className="text-xs font-bold uppercase tracking-wider">Suprimentos &amp; Compras</Label>
+                  <span className="text-[10px] text-muted-foreground">
+                    Pantone e Outros sincronizam automaticamente com Compras
+                  </span>
+                </div>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {SPECIAL_SUPPLIES.map((item) => {
+                    const active = isSpecialSupplyActive(editData.processos, item.id);
+                    const isComprasItem = item.id === "PANTONE" || item.id === "OUTROS";
+                    return (
+                      <button
+                        type="button"
+                        key={item.id}
+                        onClick={() =>
+                          setEditData((d) => ({
+                            ...d,
+                            processos: toggleSpecialSupplyActive(d.processos, item.id),
+                          }))
+                        }
+                        className={`py-2 px-1 rounded-lg border-2 transition-all flex items-center justify-center text-center cursor-pointer min-w-0 ${
+                          active
+                            ? isComprasItem
+                              ? "bg-fuchsia-500/20 border-fuchsia-500 text-fuchsia-800 dark:text-fuchsia-300 font-extrabold"
+                              : "bg-amber-500/20 border-amber-500 text-amber-700 dark:text-amber-300 font-extrabold"
+                            : "bg-card border-border text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        <span className="font-mono-tech font-black text-[10px] sm:text-xs tracking-tight truncate">
+                          {item.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {isSpecialSupplyActive(editData.processos, "PANTONE") && (
+                  <div className="pt-1">
+                    <Label className="text-[11px] font-bold text-fuchsia-700 dark:text-fuchsia-300 uppercase">
+                      Números dos Pantones
+                    </Label>
+                    <Input
+                      placeholder="Ex: 485 C, Reflex Blue, 871 C"
+                      value={getSpecialSupplyCustomText(editData.processos, "PANTONE")}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setEditData((d) => ({
+                          ...d,
+                          processos: setSpecialSupplyCustomText(d.processos, "PANTONE", val),
+                        }));
+                      }}
+                      className="mt-1 h-8 text-xs"
+                    />
+                  </div>
+                )}
+                {isSpecialSupplyActive(editData.processos, "OUTROS") && (
+                  <div className="pt-1">
+                    <Label className="text-[11px] font-bold text-fuchsia-700 dark:text-fuchsia-300 uppercase">
+                      Descrição (Outros Suprimentos)
+                    </Label>
+                    <Input
+                      placeholder="Especifique o material/suprimento..."
+                      value={getSpecialSupplyCustomText(editData.processos, "OUTROS")}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setEditData((d) => ({
+                          ...d,
+                          processos: setSpecialSupplyCustomText(d.processos, "OUTROS", val),
+                        }));
+                      }}
+                      className="mt-1 h-8 text-xs"
+                    />
+                  </div>
+                )}
+              </div>
+
               <div className="flex gap-2 justify-end">
                 <Button variant="outline" onClick={() => setEditing(false)}>Cancelar</Button>
                 <Button onClick={handleSave}>Salvar</Button>
