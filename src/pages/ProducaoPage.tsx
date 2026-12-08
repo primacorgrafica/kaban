@@ -101,18 +101,11 @@ export default function ProducaoPage() {
     void syncExpedicaoCsvFromSharePoint(false);
   }, [authReady, user]);
 
-  // Filtra estritamente ordens de PRODUÇÃO que estão em status ENTRADA
+  // Filtra estritamente ordens enviadas para PRODUÇÃO (setor === 'producao') em status ENTRADA
   const producaoEntradaOrders = useMemo(() => {
     return orders.filter((o) => {
       if (o.arquivado) return false;
-
-      // Exige que a O.S. já tenha entrado em algum setor produtivo (setor !== null)
-      if (!o.setor) return false;
-
-      // Exclui setores não produtivos
-      if (NON_PRODUCTION_SECTORS.includes(o.setor)) return false;
-
-      // Condição estrita de entrada na produção: status no setor precisa ser 'entrada' (ou vazio default)
+      if ((o.setor || "").toLowerCase() !== "producao") return false;
       return o.setor_status === "entrada" || !o.setor_status;
     });
   }, [orders]);
@@ -314,82 +307,13 @@ export default function ProducaoPage() {
           <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
             <Button
               type="button"
-              variant={selectedSector === "todos" ? "default" : "ghost"}
+              variant="default"
               size="sm"
               onClick={() => setSelectedSector("todos")}
-              className={`h-7 px-2.5 text-xs font-semibold rounded-lg cursor-pointer ${
-                selectedSector === "todos"
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+              className="h-7 px-2.5 text-xs font-semibold rounded-lg cursor-pointer bg-primary text-primary-foreground shadow-xs"
             >
-              Todos ({stats.total})
+              Produção ({stats.total})
             </Button>
-
-            <Button
-              type="button"
-              variant={selectedSector === "ctp" ? "default" : "ghost"}
-              size="sm"
-              onClick={() => setSelectedSector("ctp")}
-              className={`h-7 px-2.5 text-xs font-semibold uppercase font-mono-tech rounded-lg cursor-pointer ${
-                selectedSector === "ctp"
-                  ? "bg-sky-500 hover:bg-sky-400 text-zinc-950 shadow-xs font-bold"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              CTP ({stats.ctpCount})
-            </Button>
-
-            <Button
-              type="button"
-              variant={selectedSector === "digital" ? "default" : "ghost"}
-              size="sm"
-              onClick={() => setSelectedSector("digital")}
-              className={`h-7 px-2.5 text-xs font-semibold uppercase font-mono-tech rounded-lg cursor-pointer ${
-                selectedSector === "digital"
-                  ? "bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shadow-xs font-bold"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Digital ({stats.digitalCount})
-            </Button>
-
-            <Button
-              type="button"
-              variant={selectedSector === "producao" ? "default" : "ghost"}
-              size="sm"
-              onClick={() => setSelectedSector("producao")}
-              className={`h-7 px-2.5 text-xs font-semibold uppercase font-mono-tech rounded-lg cursor-pointer ${
-                selectedSector === "producao"
-                  ? "bg-amber-500 hover:bg-amber-400 text-zinc-950 shadow-xs font-bold"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Produção ({stats.producaoCount})
-            </Button>
-
-            {extraSectors.map((sec) => {
-              const count = producaoEntradaOrders.filter(
-                (o) => o.setor && o.setor.toLowerCase() === sec
-              ).length;
-              const isSelected = selectedSector.toLowerCase() === sec;
-              return (
-                <Button
-                  key={sec}
-                  type="button"
-                  variant={isSelected ? "default" : "ghost"}
-                  size="sm"
-                  onClick={() => setSelectedSector(sec)}
-                  className={`h-7 px-2.5 text-xs font-semibold uppercase font-mono-tech rounded-lg cursor-pointer ${
-                    isSelected
-                      ? "bg-indigo-500 hover:bg-indigo-400 text-zinc-950 shadow-xs font-bold"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {sec} ({count})
-                </Button>
-              );
-            })}
           </div>
 
           {/* Filtros de toggle rápido (Prioritárias, Suprimentos, Bloqueadas) */}
