@@ -49,6 +49,7 @@ interface OrderRow {
   titulo: string;
   cliente: string;
   status: string;
+  setor?: string | null;
   created_at: string;
   observacao?: string | null;
 }
@@ -56,6 +57,53 @@ interface OrderRow {
 interface ProfileRow {
   user_id: string;
   nome: string | null;
+}
+
+async function fetchAllHistoryInRange(lookbackStart: string, periodEndIso: string): Promise<HistoryRow[]> {
+  const all: HistoryRow[] = [];
+  const pageSize = 1000;
+  let from = 0;
+
+  while (true) {
+    const { data, error } = await supabase
+      .from("order_status_history")
+      .select("order_id, status_anterior, status_novo, alterado_por, created_at")
+      .gte("created_at", lookbackStart)
+      .lte("created_at", periodEndIso)
+      .order("created_at", { ascending: true })
+      .range(from, from + pageSize - 1);
+
+    if (error) throw error;
+    const rows = (data || []) as HistoryRow[];
+    all.push(...rows);
+    if (rows.length < pageSize) break;
+    from += pageSize;
+  }
+
+  return all;
+}
+
+async function fetchAllOrdersInRange(lookbackStart: string): Promise<OrderRow[]> {
+  const all: OrderRow[] = [];
+  const pageSize = 1000;
+  let from = 0;
+
+  while (true) {
+    const { data, error } = await supabase
+      .from("orders")
+      .select("id, titulo, cliente, status, setor, created_at, observacao")
+      .gte("updated_at", lookbackStart)
+      .order("created_at", { ascending: true })
+      .range(from, from + pageSize - 1);
+
+    if (error) throw error;
+    const rows = (data || []) as OrderRow[];
+    all.push(...rows);
+    if (rows.length < pageSize) break;
+    from += pageSize;
+  }
+
+  return all;
 }
 
 export function usePreimpressaoReport(periodType: ReportPeriodType, referenceDate: Date, enabled: boolean) {
@@ -83,40 +131,20 @@ export function usePreimpressaoReport(periodType: ReportPeriodType, referenceDat
       const periodStartIso = periodStart.toISOString();
       const periodEndIso = periodEnd.toISOString();
 
-      const [
-        { data: histRows, error: histErr },
-        { data: orderRows, error: ordErr },
-        { data: profileRows },
-      ] = await Promise.all([
-        supabase
-          .from("order_status_history")
-          .select("order_id, status_anterior, status_novo, alterado_por, created_at")
-          .gte("created_at", lookbackStart)
-          .lte("created_at", periodEndIso)
-          .order("created_at", { ascending: true })
-          .limit(10000),
-        supabase
-          .from("orders")
-          .select("id, titulo, cliente, status, created_at, observacao")
-          .gte("updated_at", lookbackStart)
-          .limit(5000),
-        supabase
-          .from("profiles")
-          .select("user_id, nome"),
+      const [history, orders, { data: profileRows }] = await Promise.all([
+        fetchAllHistoryInRange(lookbackStart, periodEndIso),
+        fetchAllOrdersInRange(lookbackStart),
+        supabase.from("profiles").select("user_id, nome"),
       ]);
 
-      if (histErr) throw histErr;
-      if (ordErr) throw ordErr;
-
-      const history = (histRows || []) as HistoryRow[];
-      const orders = (orderRows || []) as OrderRow[];
-      const profileMap = new Map<string, string>();
-      for (const p of (profileRows || []) as ProfileRow[]) {
-        if (p.user_id && p.nome) profileMap.set(p.user_id, p.nome);
-      }
       const orderMap = new Map<string, OrderRow>();
       for (const o of orders) {
         orderMap.set(o.id, o);
+      }
+
+      const profileMap = new Map<string, string>();
+      for (const p of (profileRows || []) as ProfileRow[]) {
+        if (p.user_id && p.nome) profileMap.set(p.user_id, p.nome);
       }
 
       // Agrupa histórico por O.S.
@@ -128,13 +156,13 @@ export function usePreimpressaoReport(periodType: ReportPeriodType, referenceDat
 
       const inPeriod = (iso: string) => iso >= periodStartIso && iso <= periodEndIso;
 
-      // 1. O.S. que entraram no período (criadas no período ou movidas para "entrada")
+      // 1. O.S. que entraram no período (criadas no período na pré-impressão ou movidas para "fila_de_entrada")
       const enteredOrderIds = new Set<string>();
       for (const o of orders) {
-        if (inPeriod(o.created_at)) enteredOrderIds.add(o.id);
+        if (inPeriod(o.created_at) && !o.setor) enteredOrderIds.add(o.id);
       }
       for (const h of history) {
-        if (inPeriod(h.created_at) && h.status_novo === "entrada") {
+        if (inPeriod(h.created_at) && h.status_novo === "fila_de_entrada") {
           enteredOrderIds.add(h.order_id);
         }
       }
@@ -147,15 +175,15 @@ export function usePreimpressaoReport(periodType: ReportPeriodType, referenceDat
         }
       }
 
-      // 3. Total de vezes que O.S. entrou em preparação no período
+      // 3. Total de vezes que O.S. entrou em preparação ("preparando_arquivo") no período
       let totalEntradasPreparacao = 0;
       for (const h of history) {
-        if (inPeriod(h.created_at) && h.status_novo === "preparacao") {
+        if (inPeriod(h.created_at) && h.status_novo === "preparando_arquivo") {
           totalEntradasPreparacao++;
         }
       }
 
-      // 4. Provas produzidas (saídas de aguardando_prova ou entradas se concluídas)
+      // 4. Provas produzidas (saídas de aguardando_prova avançando)
       let provasProduzidas = 0;
       for (const h of history) {
         if (inPeriod(h.created_at) && h.status_anterior === "aguardando_prova" && h.status_novo !== "aguardando_prova") {
@@ -163,15 +191,16 @@ export function usePreimpressaoReport(periodType: ReportPeriodType, referenceDat
         }
       }
 
-      // 5. Revisões (retornos para preparação no período)
+      // 5. Revisões (retornos para preparando_arquivo no período)
       const revCountInPeriod = new Map<string, number>();
       for (const h of history) {
         if (
           inPeriod(h.created_at) &&
-          h.status_novo === "preparacao" &&
+          h.status_novo === "preparando_arquivo" &&
           h.status_anterior &&
-          h.status_anterior !== "entrada" &&
-          h.status_anterior !== "preparacao"
+          h.status_anterior !== "fila_de_entrada" &&
+          h.status_anterior !== "preparando_arquivo" &&
+          h.status_anterior !== "paralisado"
         ) {
           revCountInPeriod.set(h.order_id, (revCountInPeriod.get(h.order_id) || 0) + 1);
         }
@@ -204,7 +233,7 @@ export function usePreimpressaoReport(periodType: ReportPeriodType, referenceDat
       for (const [orderId, events] of histByOrder.entries()) {
         const ord = orderMap.get(orderId);
         const firstEntradaAt =
-          events.find((e) => e.status_novo === "entrada")?.created_at || ord?.created_at || events[0]?.created_at;
+          events.find((e) => e.status_novo === "fila_de_entrada")?.created_at || ord?.created_at || events[0]?.created_at;
 
         for (let i = 0; i < events.length; i++) {
           const ev = events[i];
@@ -230,8 +259,8 @@ export function usePreimpressaoReport(periodType: ReportPeriodType, referenceDat
             durAgAprovacao.push(calcBusinessMs(ev.created_at, nextEv.created_at));
           }
 
-          // Operadores: Preparação (preparacao -> próximo status)
-          if (ev.status_novo === "preparacao" && nextEv && inPeriod(nextEv.created_at)) {
+          // Operadores: Preparação (preparando_arquivo -> próximo status)
+          if (ev.status_novo === "preparando_arquivo" && nextEv && inPeriod(nextEv.created_at)) {
             const opId = nextEv.alterado_por || ev.alterado_por;
             const opName = ((opId ? profileMap.get(opId) : null) || "Não identificado").trim();
             if (!opStatsMap.has(opName)) {
