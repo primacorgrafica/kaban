@@ -11,8 +11,9 @@ import { subscribeOrders, subscribeOrdersIncremental } from "@/lib/realtimeManag
 import {
   Tv, Maximize2, Minimize2, Volume2, VolumeX, Clock,
   CheckCircle2, Layers, RefreshCw,
-  AlertTriangle, Zap, Monitor, Factory, Truck, Link2
+  AlertTriangle, Zap, Monitor, Factory, Truck, Link2, Snowflake
 } from "lucide-react";
+import { SnowfallOverlay } from "@/components/pcp/SnowfallOverlay";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import logoSidebar from "@/assets/logo-sidebar.png";
@@ -348,6 +349,17 @@ export default function PcpPage() {
   const [provasEmailTab, setProvasEmailTab] = useState<"hoje" | "anteriores">("hoje");
   const [provasDigitaisTab, setProvasDigitaisTab] = useState<"hoje" | "anteriores">("hoje");
   const [expedicaoTab, setExpedicaoTab] = useState<"hoje" | "anteriores">("hoje");
+  const [snowEnabled, setSnowEnabled] = useState(() => {
+    const saved = localStorage.getItem("primacor_pcp_snow_enabled");
+    return saved === null ? true : saved === "true";
+  });
+  const handleToggleSnow = () => {
+    setSnowEnabled((prev) => {
+      const next = !prev;
+      localStorage.setItem("primacor_pcp_snow_enabled", String(next));
+      return next;
+    });
+  };
   const [sectorCounts, setSectorCounts] = useState<SectorFlowCounts & { loading: boolean }>({
     digital: 0,
     preImpressao: 0,
@@ -1152,6 +1164,7 @@ export default function PcpPage() {
   // Conteúdo principal
   const mainContent = (
     <div className={`flex flex-col h-auto min-h-full lg:h-full font-pcp ${isTvMode ? "bg-[#050811] text-slate-100 p-3 sm:p-4 select-none" : "space-y-3 text-foreground"}`}>
+      <SnowfallOverlay enabled={snowEnabled} />
       {/* BARRA SUPERIOR: CABEÇALHO COM LOGO & RELÓGIO */}
       <div className="flex flex-col xl:flex-row items-center justify-between gap-2.5 sm:gap-3 p-2.5 sm:p-4 rounded-2xl glass-bento shrink-0">
         {/* Identificação: Logo Primacor à esquerda antes do título PAINEL */}
@@ -1304,6 +1317,22 @@ export default function PcpPage() {
           </div>
 
           <div className="flex items-center gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleToggleSnow}
+              aria-pressed={snowEnabled}
+              className={`h-8 px-2.5 rounded-xl border text-xs gap-1.5 transition-all cursor-pointer ${
+                snowEnabled
+                  ? "bg-sky-500/15 border-sky-400/50 text-sky-200 shadow-xs hover:bg-sky-500/25"
+                  : "bg-muted/60 dark:bg-[#11212D]/80 border-border dark:border-[#4A5C6A]/40 text-muted-foreground dark:text-[#CCD0CF] hover:text-foreground dark:hover:text-white"
+              }`}
+              title={snowEnabled ? "Neve ativada — clique para desativar" : "Neve desativada — clique para ativar"}
+            >
+              <Snowflake className={`h-3.5 w-3.5 ${snowEnabled ? "text-sky-300" : ""}`} />
+              <span className="hidden xl:inline">{snowEnabled ? "Neve ativada" : "Neve desativada"}</span>
+            </Button>
+
             <Button
               variant="outline"
               size="sm"
