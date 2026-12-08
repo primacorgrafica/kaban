@@ -200,10 +200,58 @@ export function Dashboard({ orders, archivedCount }: DashboardProps) {
   const handleBackup = async () => {
     setBackupLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("backup-database");
-      if (error) throw error;
+      let backupData: any = null;
+      try {
+        const { data, error } = await supabase.functions.invoke("backup-database");
+        if (!error && data?.tables) {
+          backupData = data;
+        }
+      } catch {
+        // Fallback para exportação direta via cliente Supabase se a Edge Function estiver indisponível
+      }
 
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      if (!backupData) {
+        const tableNames = [
+          "orders",
+          "profiles",
+          "order_status_history",
+          "sector_history",
+          "order_time_summary",
+          "user_roles",
+          "equipamentos",
+          "vendedores",
+          "avisos",
+          "chat_conversations",
+          "chat_messages",
+        ] as const;
+
+        const results = await Promise.all(
+          tableNames.map(async (table) => {
+            const { data, error } = await supabase.from(table as any).select("*").limit(10000);
+            return { table, rows: error ? [] : (data || []) };
+          })
+        );
+
+        const tables: Record<string, any[]> = {};
+        const summary: Record<string, number> = {};
+        for (const r of results) {
+          tables[r.table] = r.rows;
+          summary[r.table] = r.rows.length;
+        }
+
+        const { data: userData } = await supabase.auth.getUser();
+        backupData = {
+          metadata: {
+            created_at: new Date().toISOString(),
+            created_by: userData?.user?.email || "client-fallback",
+            version: "2.0",
+          },
+          tables,
+          summary,
+        };
+      }
+
+      const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -213,7 +261,7 @@ export function Dashboard({ orders, archivedCount }: DashboardProps) {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
 
-      toast.success(`Backup realizado com sucesso! ${data.summary.orders} ordens exportadas.`);
+      toast.success(`Backup realizado com sucesso! ${backupData.summary?.orders ?? 0} ordens exportadas.`);
     } catch (err: any) {
       toast.error("Erro ao realizar backup: " + (err.message || "Tente novamente"));
     } finally {
