@@ -77,6 +77,7 @@ interface ProvaEmailEntry {
   enviado_em: string;
   urgente?: boolean;
   os_anterior?: string | null;
+  prova_email?: boolean;
 }
 
 interface ProvaDigitalEntry {
@@ -758,7 +759,6 @@ export default function PcpPage() {
         (supabase.from("orders") as any)
           .select(selectCols)
           .eq("arquivado", false)
-          .eq("prova_email", true)
           .or("status.eq.aguardando_aprovacao,setor_status.eq.aguardando_aprovacao")
           .order("updated_at", { ascending: false }),
         (supabase.from("orders") as any)
@@ -813,6 +813,7 @@ export default function PcpPage() {
         enviado_em: approvalTimeMap.get(o.id) || o.updated_at || o.created_at,
         urgente: !!(o.urgente || o.urgente_impressao || o.urgente_acabamento || o.urgente_expedicao),
         os_anterior: getEffectiveOsAnterior(o) || null,
+        prova_email: Boolean(o.prova_email),
       }));
       mappedEmail.sort((a, b) => b.enviado_em.localeCompare(a.enviado_em));
       setProvasEmail(mappedEmail);
@@ -1077,7 +1078,7 @@ export default function PcpPage() {
     provasEmail.filter(filterFn).forEach((e) => {
       const sentDate = new Date(e.enviado_em);
       if (!isNaN(sentDate.getTime()) && isSameDay(sentDate, today)) {
-        hoje.push(e);
+        if (e.prova_email) hoje.push(e);
       } else {
         anteriores.push(e);
       }
