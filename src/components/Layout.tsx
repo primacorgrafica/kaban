@@ -177,13 +177,13 @@ export function Layout({ children, searchQuery, onSearchChange, onAddOrder, acti
       Object.entries(sectorTitulos).forEach(([setor, titulos]) => {
         counts[setor] = titulos.size;
       });
-      // Contagem de O.S. na fila de entrada da produção
-      const producaoEntradaTitulos = new Set(
-        prodResult.data
-          .filter((row: any) => row.setor_status === "entrada" && !NON_PRODUCTION_SECTORS.includes(row.setor))
-          .map((row: any) => row.titulo)
+      // Contagem estrita de O.S. enviadas para o setor 'producao' na fila de entrada
+      const producaoEntradaRows = prodResult.data.filter(
+        (row: any) =>
+          (row.setor || "").toLowerCase() === "producao" &&
+          (row.setor_status === "entrada" || !row.setor_status)
       );
-      counts["producao_entrada"] = producaoEntradaTitulos.size;
+      counts["producao_entrada"] = producaoEntradaRows.length;
     }
     // Pre-impressão: count distinct titulo (exclude sub-orders)
     if (preResult.data) {
