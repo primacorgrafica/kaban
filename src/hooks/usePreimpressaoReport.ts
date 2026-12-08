@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { startOfWeek, endOfWeek, startOfMonth, endOfMonth, subDays } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { calcBusinessMs, computeDurationStats, DurationStats } from "@/lib/businessHours";
+import { getOrderRevision } from "@/lib/orderRevision";
 
 export type ReportPeriodType = "weekly" | "monthly";
 
@@ -39,7 +40,7 @@ interface HistoryRow {
   order_id: string;
   status_anterior: string | null;
   status_novo: string | null;
-  usuario_nome?: string | null;
+  alterado_por?: string | null;
   created_at: string;
 }
 
@@ -49,8 +50,13 @@ interface OrderRow {
   cliente: string;
   status: string;
   created_at: string;
-  revisao_count?: number | null;
+  observacao?: string | null;
   responsavel?: string | null;
+}
+
+interface ProfileRow {
+  user_id: string;
+  nome: string | null;
 }
 
 export function usePreimpressaoReport(periodType: ReportPeriodType, referenceDate: Date, enabled: boolean) {
@@ -78,19 +84,26 @@ export function usePreimpressaoReport(periodType: ReportPeriodType, referenceDat
       const periodStartIso = periodStart.toISOString();
       const periodEndIso = periodEnd.toISOString();
 
-      const [{ data: histRows, error: histErr }, { data: orderRows, error: ordErr }] = await Promise.all([
+      const [
+        { data: histRows, error: histErr },
+        { data: orderRows, error: ordErr },
+        { data: profileRows },
+      ] = await Promise.all([
         supabase
-          .from("order_history")
-          .select("order_id, status_anterior, status_novo, usuario_nome, created_at")
+          .from("order_status_history")
+          .select("order_id, status_anterior, status_novo, alterado_por, created_at")
           .gte("created_at", lookbackStart)
           .lte("created_at", periodEndIso)
           .order("created_at", { ascending: true })
           .limit(10000),
         supabase
           .from("orders")
-          .select("id, titulo, cliente, status, created_at, revisao_count, responsavel")
+          .select("id, titulo, cliente, status, created_at, observacao, responsavel")
           .gte("updated_at", lookbackStart)
           .limit(5000),
+        supabase
+          .from("profiles")
+          .select("user_id, nome"),
       ]);
 
       if (histErr) throw histErr;
@@ -98,6 +111,10 @@ export function usePreimpressaoReport(periodType: ReportPeriodType, referenceDat
 
       const history = (histRows || []) as HistoryRow[];
       const orders = (orderRows || []) as OrderRow[];
+      const profileMap = new Map<string, string>();
+      for (const p of (profileRows || []) as ProfileRow[]) {
+        if (p.user_id && p.nome) profileMap.set(p.user_id, p.nome);
+      }
       const orderMap = new Map<string, OrderRow>();
       for (const o of orders) {
         orderMap.set(o.id, o);
@@ -165,7 +182,8 @@ export function usePreimpressaoReport(periodType: ReportPeriodType, referenceDat
       let totalRevisoesGeral = 0;
       for (const [orderId, count] of revCountInPeriod.entries()) {
         const ord = orderMap.get(orderId);
-        const revTotal = Math.max(count, ord?.revisao_count || 0);
+        const obsRev = ord?.observacao ? getOrderRevision(ord.observacao) : 0;
+        const revTotal = Math.max(count, obsRev);
         totalRevisoesGeral += revTotal;
         revisoes.push({
           orderId,
@@ -215,7 +233,8 @@ export function usePreimpressaoReport(periodType: ReportPeriodType, referenceDat
 
           // Operadores: Preparação (preparacao -> próximo status)
           if (ev.status_novo === "preparacao" && nextEv && inPeriod(nextEv.created_at)) {
-            const opName = (nextEv.usuario_nome || ev.usuario_nome || ord?.responsavel || "Não identificado").trim();
+            const opId = nextEv.alterado_por || ev.alterado_por;
+            const opName = ((opId ? profileMap.get(opId) : null) || ord?.responsavel || "Não identificado").trim();
             if (!opStatsMap.has(opName)) {
               opStatsMap.set(opName, { osIds: new Set(), durations: [] });
             }
