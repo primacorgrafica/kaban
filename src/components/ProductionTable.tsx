@@ -144,7 +144,7 @@ export function ProductionTable({
   const [currentDept, setCurrentDept] = useState<Department | "">("");
   const [currentMachine, setCurrentMachine] = useState<string>("");
   const [sortField, setSortField] = useState<SortField>("created_at");
-  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
 
   const getStatusConfig = (order: Order) => {
     if (department) {
