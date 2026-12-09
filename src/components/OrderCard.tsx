@@ -426,7 +426,8 @@ function OrderCardImpl({ order, orderIndex, totalOrders, onUpdate, onMove, onArc
     !isUrgentExpedicao;
   const isUrgent = isOnlyStaleProvaUrgent ? false : order.urgente;
   const isArquivoLiberado = order.status === "arquivo_liberado";
-  const shouldBlinkCard = isNearDeadline && !isUrgent;
+  const isWaitingClient = order.status === "aguardando_aprovacao";
+  const shouldBlinkCard = isNearDeadline && !isUrgent && !isWaitingClient && !isArquivoLiberado;
   const shouldBlinkUrgentBanner = isUrgent && !isArquivoLiberado;
 
   const hasEntregaInfo = order.nf || order.protocolo || order.empresa_entrega || order.obs_entrega || (order.tipo_entrega && order.tipo_entrega.length > 0) || order.entrega_para || order.entrega_endereco || order.entrega_ac || order.entrega_data_limite;
@@ -450,7 +451,7 @@ function OrderCardImpl({ order, orderIndex, totalOrders, onUpdate, onMove, onArc
         }`}
       >
         {/* Deadline alert ribbon if near deadline */}
-        {isNearDeadline && !isUrgent && (
+        {isNearDeadline && !isUrgent && !isWaitingClient && !isArquivoLiberado && (
           <div className="px-3 py-1 bg-rose-500/15 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 border-b border-rose-500/20 text-[10px] font-bold tracking-wider uppercase flex items-center justify-between gap-1">
             <span className="flex items-center gap-1.5">
               <Clock className="h-3 w-3 shrink-0 text-rose-500" />
