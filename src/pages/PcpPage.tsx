@@ -1065,12 +1065,23 @@ export default function PcpPage() {
       e.descricao.toLowerCase().includes(q) ||
       (e.vendedor || "").toLowerCase().includes(q);
 
+    const parseTimeMinutes = (t?: string | null) => {
+      if (!t) return Number.MAX_SAFE_INTEGER;
+      const m = t.match(/^(\d{1,2}):(\d{2})/);
+      if (!m) return Number.MAX_SAFE_INTEGER;
+      return Number(m[1]) * 60 + Number(m[2]);
+    };
+    const sortByHora = (a: ExpedicaoEntry, b: ExpedicaoEntry) =>
+      parseTimeMinutes(a.display_time) - parseTimeMinutes(b.display_time);
+
     const hoje: ExpedicaoEntry[] = [];
     const anteriores: ExpedicaoEntry[] = [];
     expedicao.filter(filterFn).forEach((e) => {
       if (e.is_today !== false) hoje.push(e);
       else anteriores.push(e);
     });
+    hoje.sort(sortByHora);
+    anteriores.sort(sortByHora);
     return { hoje, anteriores };
   }, [expedicao, searchQuery, dayKey]);
 
