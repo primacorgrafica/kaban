@@ -427,7 +427,8 @@ function OrderCardImpl({ order, orderIndex, totalOrders, onUpdate, onMove, onArc
   const isUrgent = isOnlyStaleProvaUrgent ? false : order.urgente;
   const isArquivoLiberado = order.status === "arquivo_liberado";
   const isWaitingClient = order.status === "aguardando_aprovacao";
-  const shouldBlinkCard = isNearDeadline && !isUrgent && !isWaitingClient && !isArquivoLiberado;
+  const suppressDeadlineAlert = isWaitingClient || isArquivoLiberado;
+  const shouldBlinkCard = isNearDeadline && !isUrgent && !suppressDeadlineAlert;
   const shouldBlinkUrgentBanner = isUrgent && !isArquivoLiberado;
 
   const hasEntregaInfo = order.nf || order.protocolo || order.empresa_entrega || order.obs_entrega || (order.tipo_entrega && order.tipo_entrega.length > 0) || order.entrega_para || order.entrega_endereco || order.entrega_ac || order.entrega_data_limite;
@@ -445,7 +446,7 @@ function OrderCardImpl({ order, orderIndex, totalOrders, onUpdate, onMove, onArc
             ? "bg-card/85 dark:bg-[#11212D]/85 border-rose-400/60 dark:border-rose-500/40 hover:border-rose-500 text-card-foreground border-l-[4px] border-l-rose-500 shadow-rose-500/5 dark:shadow-[0_8px_32px_rgba(6,20,27,0.5)]"
             : isSlowAlert
             ? "bg-card/85 dark:bg-[#11212D]/85 border-amber-400/60 dark:border-amber-500/40 hover:border-amber-500 text-card-foreground border-l-[4px] border-l-amber-500 shadow-amber-500/5 dark:shadow-[0_8px_32px_rgba(6,20,27,0.5)]"
-            : isNearDeadline
+            : isNearDeadline && !suppressDeadlineAlert
             ? "bg-card/85 dark:bg-[#11212D]/85 border-amber-400/60 dark:border-amber-500/40 hover:border-amber-500 text-card-foreground border-l-[4px] border-l-amber-500 shadow-amber-500/5 dark:shadow-[0_8px_32px_rgba(6,20,27,0.5)]"
             : "bg-card/85 dark:bg-[#11212D]/85 border-border/80 dark:border-[#4A5C6A]/35 text-card-foreground hover:border-[#9BA8AB]/60 hover:shadow-lg dark:hover:shadow-[0_12px_36px_rgba(6,20,27,0.65)] border-l-[4px] border-l-transparent hover:border-l-[#CCD0CF]"
         }`}
@@ -924,16 +925,16 @@ function OrderCardImpl({ order, orderIndex, totalOrders, onUpdate, onMove, onArc
           {order.prazo && (
             <div className="flex items-center justify-between gap-1 pt-1 mt-1 border-t border-border/40 text-[9.5px] font-semibold">
               <span className={`flex items-center gap-1 ${
-                isExpired
+                !suppressDeadlineAlert && isExpired
                   ? "text-rose-600 dark:text-rose-400 font-bold"
-                  : isNearDeadline
+                  : !suppressDeadlineAlert && isNearDeadline
                   ? "text-amber-600 dark:text-amber-400 font-bold"
                   : "text-muted-foreground"
               }`}>
                 <Clock className="h-2.5 w-2.5 shrink-0" />
                 Prazo: {format(new Date(order.prazo), "dd/MM HH:mm", { locale: ptBR })}
               </span>
-              {remainingText && (
+              {remainingText && !suppressDeadlineAlert && (
                 <span className={`px-1 py-0.2 rounded text-[8.5px] font-bold uppercase tracking-wider font-mono-tech shrink-0 ${
                   isExpired
                     ? "bg-rose-500/20 text-rose-600 dark:text-rose-300 border border-rose-500/30 animate-pulse"
