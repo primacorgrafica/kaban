@@ -45,7 +45,7 @@ export const UTILITIES_CONFIG: UtilitySubMenu[] = [
       {
         id: "flipbook",
         label: "FLIPBOOK",
-        url: "https://primacorpdf.base44.app/",
+        url: "https://flipbookprimacor.vercel.app/",
         badge: "PDF",
       },
     ],
