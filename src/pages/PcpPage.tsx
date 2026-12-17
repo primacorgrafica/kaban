@@ -1333,7 +1333,7 @@ export default function PcpPage() {
                 >
                   <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
                   <span className="text-xs font-bold tracking-wide whitespace-nowrap">
-                    NC {nc.numero} - {nc.cliente}
+                    NC {nc.numero}
                   </span>
                 </div>
               ))}
