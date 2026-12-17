@@ -1320,24 +1320,33 @@ export default function PcpPage() {
             </div>
           </div>
 
-          {activeNcs.length > 0 && (
-            <div
-              onClick={() => !isTvMode && navigate("/qualidade")}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border border-amber-500/50 bg-amber-500/15 text-amber-300 shadow-xs animate-pulse shrink-0 ${
-                !isTvMode ? "cursor-pointer hover:bg-amber-500/25 transition-colors" : ""
-              }`}
-              title={activeNcs
-                .map((nc) => `NC ${nc.numero} - ${nc.cliente} (${nc.etapa === "entrada" ? "Entrada" : "Análise"})`)
-                .join("\n")}
-            >
-              <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
-              <span className="text-xs font-bold tracking-wide whitespace-nowrap">
-                {activeNcs.length === 1
-                  ? `NC ${activeNcs[0].numero}`
-                  : `NC ${activeNcs[0].numero} +${activeNcs.length - 1}`}
-              </span>
-            </div>
-          )}
+          {activeNcs.length > 0 && (() => {
+            const hasExterna = activeNcs.some((nc) => nc.tipo_nf === "externa");
+            return (
+              <div
+                onClick={() => !isTvMode && navigate("/qualidade")}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border shadow-xs animate-pulse shrink-0 ${
+                  hasExterna
+                    ? "border-red-500/50 bg-red-500/15 text-red-300 hover:bg-red-500/25"
+                    : "border-amber-500/50 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
+                } ${!isTvMode ? "cursor-pointer transition-colors" : ""}`}
+                title={activeNcs
+                  .map((nc) => {
+                    const tipo = nc.tipo_nf === "externa" ? "EXTERNA" : nc.tipo_nf === "interna" ? "INTERNA" : "SEM TIPO";
+                    const etapa = nc.etapa === "entrada" ? "Entrada" : "Análise";
+                    return `NC ${nc.numero} [${tipo}] - ${nc.cliente} (${etapa})`;
+                  })
+                  .join("\n")}
+              >
+                <AlertTriangle className={`h-4 w-4 shrink-0 ${hasExterna ? "text-red-400" : "text-amber-400"}`} />
+                <span className="text-xs font-bold tracking-wide whitespace-nowrap">
+                  {activeNcs.length === 1
+                    ? `NC ${activeNcs[0].numero}`
+                    : `NC ${activeNcs[0].numero} +${activeNcs.length - 1}`}
+                </span>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Relógio Digital & Botões de Ação */}
