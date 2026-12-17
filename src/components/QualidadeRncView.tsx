@@ -56,6 +56,10 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
   const [archivedSearch, setArchivedSearch] = useState("");
   const [selectedArchivedIds, setSelectedArchivedIds] = useState<string[]>([]);
 
+  // Drag & Drop entre etapas
+  const [draggedRncId, setDraggedRncId] = useState<string | null>(null);
+  const [dragOverEtapa, setDragOverEtapa] = useState<RncEtapa | null>(null);
+
   // Filtros
   const [search, setSearch] = useState("");
   const [etapaFilter, setEtapaFilter] = useState<string>("todas");
@@ -445,7 +449,35 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
             const nextEtapa = etapaIdx < RNC_ETAPAS.length - 1 ? RNC_ETAPAS[etapaIdx + 1].id : null;
 
             return (
-              <div key={etapa.id} className="flex flex-col rounded-xl border border-border/60 bg-card/40 min-h-[420px]">
+              <div
+                key={etapa.id}
+                onDragOver={(e) => {
+                  if (readOnly || !draggedRncId) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  if (dragOverEtapa !== etapa.id) setDragOverEtapa(etapa.id);
+                }}
+                onDragLeave={() => {
+                  if (dragOverEtapa === etapa.id) setDragOverEtapa(null);
+                }}
+                onDrop={async (e) => {
+                  e.preventDefault();
+                  setDragOverEtapa(null);
+                  if (readOnly) return;
+                  const id = e.dataTransfer.getData("text/plain") || draggedRncId;
+                  setDraggedRncId(null);
+                  if (!id) return;
+                  const rnc = filtered.find((item) => item.id === id);
+                  if (rnc && rnc.etapa !== etapa.id) {
+                    await handleMove(rnc, etapa.id);
+                  }
+                }}
+                className={`flex flex-col rounded-xl border min-h-[420px] transition-colors ${
+                  dragOverEtapa === etapa.id
+                    ? "border-primary/70 bg-primary/10"
+                    : "border-border/60 bg-card/40"
+                }`}
+              >
                 <div className="p-3 border-b border-border/50 flex items-center justify-between">
                   <div>
                     <h3 className="text-xs font-bold uppercase tracking-wider">{etapa.label}</h3>
@@ -463,8 +495,21 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
                     items.map((o) => (
                       <div
                         key={o.id}
+                        draggable={!readOnly}
+                        onDragStart={(e) => {
+                          if (readOnly) return;
+                          setDraggedRncId(o.id);
+                          e.dataTransfer.setData("text/plain", o.id);
+                          e.dataTransfer.effectAllowed = "move";
+                        }}
+                        onDragEnd={() => {
+                          setDraggedRncId(null);
+                          setDragOverEtapa(null);
+                        }}
                         onClick={() => setSelectedRnc(o)}
-                        className="p-3 rounded-lg border border-border/70 bg-card hover:border-primary/50 transition-all cursor-pointer space-y-1.5"
+                        className={`p-3 rounded-lg border border-border/70 bg-card hover:border-primary/50 transition-all cursor-pointer space-y-1.5 ${
+                          draggedRncId === o.id ? "opacity-50" : ""
+                        }`}
                       >
                         <div className="flex items-center justify-between gap-1">
                           <span className="text-xs font-mono-tech font-bold text-primary">{o.numero}</span>
