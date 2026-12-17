@@ -49,7 +49,10 @@ export function useRnc() {
       }
 
       if (vendData) {
-        setVendedores((vendData as any[]).map((v) => v.nome).filter(Boolean));
+        const uniqueNames = Array.from(
+          new Set((vendData as any[]).map((v) => String(v.nome || "").trim()).filter(Boolean))
+        );
+        setVendedores(uniqueNames);
       }
     } finally {
       setLoading(false);
