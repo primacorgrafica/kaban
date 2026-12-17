@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS public.rnc_ocorrencias (
   encerrado_por UUID REFERENCES auth.users(id),
   encerrado_por_nome TEXT,
   encerrado_em TIMESTAMPTZ,
+  arquivado BOOLEAN NOT NULL DEFAULT false,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (ano, sequencial)

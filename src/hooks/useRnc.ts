@@ -237,6 +237,62 @@ export function useRnc() {
     return (data || []) as unknown as RncHistoricoItem[];
   }, []);
 
+  const archiveRnc = useCallback(
+    async (rnc: RncOcorrencia): Promise<boolean> => {
+      const { error } = await supabase
+        .from("rnc_ocorrencias" as any)
+        .update({ arquivado: true, updated_at: new Date().toISOString() })
+        .eq("id", rnc.id);
+      if (error) {
+        toast.error("Erro ao arquivar RNC: " + error.message);
+        return false;
+      }
+      await supabase.from("rnc_historico" as any).insert({
+        rnc_id: rnc.id,
+        etapa_anterior: rnc.etapa,
+        etapa_nova: rnc.etapa,
+        acao: "arquivamento",
+        detalhes: `RNC ${rnc.numero} arquivada.`,
+        usuario_id: user?.id || null,
+        usuario_nome: userName,
+      });
+      setOcorrencias((prev) => prev.map((item) => (item.id === rnc.id ? { ...item, arquivado: true } : item)));
+      toast.success(`RNC ${rnc.numero} arquivada.`);
+      return true;
+    },
+    [user?.id, userName]
+  );
+
+  const unarchiveRnc = useCallback(
+    async (rnc: RncOcorrencia): Promise<boolean> => {
+      const { error } = await supabase
+        .from("rnc_ocorrencias" as any)
+        .update({ arquivado: false, updated_at: new Date().toISOString() })
+        .eq("id", rnc.id);
+      if (error) {
+        toast.error("Erro ao desarquivar RNC: " + error.message);
+        return false;
+      }
+      setOcorrencias((prev) => prev.map((item) => (item.id === rnc.id ? { ...item, arquivado: false } : item)));
+      toast.success(`RNC ${rnc.numero} restaurada para Saída.`);
+      return true;
+    },
+    []
+  );
+
+  const deleteManyRnc = useCallback(async (ids: string[]): Promise<boolean> => {
+    if (ids.length === 0) return true;
+    const { error } = await supabase.from("rnc_ocorrencias" as any).delete().in("id", ids);
+    if (error) {
+      toast.error("Erro ao remover RNC(s): " + error.message);
+      return false;
+    }
+    const idSet = new Set(ids);
+    setOcorrencias((prev) => prev.filter((item) => !idSet.has(item.id)));
+    toast.success(`${ids.length} RNC(s) removida(s).`);
+    return true;
+  }, []);
+
   return {
     ocorrencias,
     vendedores,
@@ -248,5 +304,8 @@ export function useRnc() {
     moveRnc,
     uploadEvidencias,
     fetchHistorico,
+    archiveRnc,
+    unarchiveRnc,
+    deleteManyRnc,
   };
 }

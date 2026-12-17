@@ -17,11 +17,15 @@ import {
   Save,
   Loader2,
   ShieldAlert,
+  Archive,
+  ArchiveRestore,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useRnc } from "@/hooks/useRnc";
@@ -42,7 +46,15 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
     moveRnc,
     uploadEvidencias,
     fetchHistorico,
+    archiveRnc,
+    unarchiveRnc,
+    deleteManyRnc,
   } = useRnc();
+
+  // Arquivadas
+  const [showArchived, setShowArchived] = useState(false);
+  const [archivedSearch, setArchivedSearch] = useState("");
+  const [selectedArchivedIds, setSelectedArchivedIds] = useState<string[]>([]);
 
   // Filtros
   const [search, setSearch] = useState("");
@@ -100,6 +112,7 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return ocorrencias.filter((o) => {
+      if (o.arquivado) return false;
       if (etapaFilter !== "todas" && o.etapa !== etapaFilter) return false;
       if (dateFrom && o.created_at.slice(0, 10) < dateFrom) return false;
       if (dateTo && o.created_at.slice(0, 10) > dateTo) return false;
@@ -114,6 +127,24 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
       );
     });
   }, [ocorrencias, search, etapaFilter, dateFrom, dateTo]);
+
+  const archivedList = useMemo(() => {
+    const q = archivedSearch.trim().toLowerCase();
+    return ocorrencias.filter((o) => {
+      if (!o.arquivado) return false;
+      if (!q) return true;
+      return (
+        o.numero.toLowerCase().includes(q) ||
+        (o.os_numero || "").toLowerCase().includes(q) ||
+        o.cliente.toLowerCase().includes(q) ||
+        o.vendedor.toLowerCase().includes(q) ||
+        o.reclamante.toLowerCase().includes(q) ||
+        o.servico.toLowerCase().includes(q)
+      );
+    });
+  }, [ocorrencias, archivedSearch]);
+
+  const archivedCount = useMemo(() => ocorrencias.filter((o) => o.arquivado).length, [ocorrencias]);
 
   const resetCreateForm = () => {
     setFormOs("");
@@ -265,6 +296,22 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
             className="h-8 w-[135px] text-xs"
             title="Data final"
           />
+
+          <Button
+            variant={showArchived ? "secondary" : "outline"}
+            size="sm"
+            onClick={() => {
+              setShowArchived((v) => !v);
+              setSelectedArchivedIds([]);
+            }}
+            className="h-8 gap-1.5 text-xs"
+          >
+            <Archive className="h-3.5 w-3.5" />
+            RNC Arquivadas
+            <span className="px-1.5 py-0.2 rounded-full bg-muted text-[10px] font-mono-tech font-bold">
+              {archivedCount}
+            </span>
+          </Button>
         </div>
 
         {!readOnly && (
@@ -275,8 +322,117 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
         )}
       </div>
 
-      {/* Kanban de 5 Etapas */}
-      {loading ? (
+      {/* View: RNC Arquivadas OR Kanban de 5 Etapas */}
+      {showArchived ? (
+        <div className="rounded-xl border border-border/60 bg-card/40 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {!readOnly && archivedList.length > 0 && (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  className="h-8 rounded-full gap-1.5 text-xs"
+                  onClick={async () => {
+                    const targetIds =
+                      selectedArchivedIds.length > 0 ? selectedArchivedIds : archivedList.map((a) => a.id);
+                    const ok = await deleteManyRnc(targetIds);
+                    if (ok) setSelectedArchivedIds([]);
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {selectedArchivedIds.length > 0
+                    ? `Remover selecionadas (${selectedArchivedIds.length})`
+                    : "Remover todos"}
+                </Button>
+              )}
+              <div className="relative min-w-[220px]">
+                <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={archivedSearch}
+                  onChange={(e) => setArchivedSearch(e.target.value)}
+                  placeholder="Buscar..."
+                  className="h-8 pl-8 text-xs rounded-full"
+                />
+              </div>
+            </div>
+
+            {archivedList.length > 0 && !readOnly && (
+              <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+                <Checkbox
+                  checked={selectedArchivedIds.length === archivedList.length && archivedList.length > 0}
+                  onCheckedChange={(checked) =>
+                    setSelectedArchivedIds(checked ? archivedList.map((a) => a.id) : [])
+                  }
+                />
+                Selecionar todas ({archivedList.length})
+              </label>
+            )}
+          </div>
+
+          {archivedList.length === 0 ? (
+            <p className="text-xs text-muted-foreground text-center py-10 italic">Nenhuma RNC arquivada.</p>
+          ) : (
+            <div className="space-y-2">
+              {archivedList.map((o) => (
+                <div
+                  key={o.id}
+                  className="flex items-center justify-between gap-3 p-3 rounded-lg border border-border/60 bg-card hover:border-primary/40 transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    {!readOnly && (
+                      <Checkbox
+                        checked={selectedArchivedIds.includes(o.id)}
+                        onCheckedChange={(checked) =>
+                          setSelectedArchivedIds((prev) =>
+                            checked ? [...prev, o.id] : prev.filter((id) => id !== o.id)
+                          )
+                        }
+                      />
+                    )}
+                    <div className="min-w-0 flex-1 cursor-pointer" onClick={() => setSelectedRnc(o)}>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-mono-tech font-bold text-primary">{o.numero}</span>
+                        {o.os_numero && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted font-mono-tech">
+                            OS {o.os_numero}
+                          </span>
+                        )}
+                        <span className="text-xs font-semibold truncate">{o.cliente}</span>
+                      </div>
+                      <div className="text-[11px] text-muted-foreground truncate">
+                        {o.servico} — {o.descricao_falha}
+                      </div>
+                    </div>
+                  </div>
+
+                  {!readOnly && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-[11px] gap-1"
+                        onClick={() => unarchiveRnc(o)}
+                      >
+                        <ArchiveRestore className="h-3 w-3" />
+                        Desarquivar
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-rose-500 hover:text-rose-600"
+                        onClick={() => deleteManyRnc([o.id])}
+                        title="Excluir RNC"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : loading ? (
         <div className="flex items-center justify-center py-16 text-muted-foreground gap-2 text-sm">
           <Loader2 className="h-4 w-4 animate-spin" />
           Carregando ocorrências de Qualidade...
@@ -348,6 +504,16 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
                                   title="Avançar etapa"
                                 >
                                   <ArrowRight className="h-3 w-3" />
+                                </button>
+                              )}
+                              {etapa.id === "saida" && (
+                                <button
+                                  type="button"
+                                  onClick={() => archiveRnc(o)}
+                                  className="p-1 rounded hover:bg-muted text-amber-500"
+                                  title="Arquivar RNC"
+                                >
+                                  <Archive className="h-3 w-3" />
                                 </button>
                               )}
                             </div>

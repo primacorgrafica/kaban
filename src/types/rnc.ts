@@ -40,6 +40,7 @@ export interface RncOcorrencia {
   encerrado_por: string | null;
   encerrado_por_nome: string | null;
   encerrado_em: string | null;
+  arquivado?: boolean;
   created_at: string;
   updated_at: string;
 }
