@@ -738,22 +738,6 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
                     <span className="font-mono-tech text-primary">{selectedRnc.numero}</span>
                     <span>— {selectedRnc.cliente}</span>
                   </DialogTitle>
-                  <Select
-                    value={selectedRnc.etapa}
-                    onValueChange={(v) => handleMove(selectedRnc, v as RncEtapa)}
-                    disabled={readOnly}
-                  >
-                    <SelectTrigger className="h-8 w-[150px] text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {RNC_ETAPAS.map((et) => (
-                        <SelectItem key={et.id} value={et.id}>
-                          {et.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
                 </div>
               </DialogHeader>
 
