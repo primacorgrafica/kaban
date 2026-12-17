@@ -184,7 +184,7 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
 
   const handleAddEvidencias = async (files: FileList | null) => {
     if (!selectedRnc || !files || files.length === 0) return;
-    const uploaded = await uploadEvidencias(Array.from(files));
+    const uploaded = await uploadEvidencias(Array.from(files), selectedRnc.numero);
     if (uploaded.length === 0) return;
     const merged = [...(selectedRnc.evidencias || []), ...uploaded];
     const ok = await updateRnc(selectedRnc, { evidencias: merged }, `${uploaded.length} evidência(s) anexada(s).`);

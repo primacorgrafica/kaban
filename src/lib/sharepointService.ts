@@ -1924,3 +1924,104 @@ export async function downloadFolderAsZipFromSharePoint(
   });
 }
 
+
+const SHAREPOINT_QUALIDADE_FOLDER = "QUALIDADE";
+const SHAREPOINT_QUALIDADE_URL =
+  "https://primacorgraficaeditora.sharepoint.com/sites/Produo_grupo/Documentos%20Compartilhados/QUALIDADE";
+
+let cachedQualidadeFolderId: string | null = null;
+
+/**
+ * Garante que a pasta 'QUALIDADE' existe na raiz da biblioteca Documentos Compartilhados.
+ */
+export async function getOrCreateQualidadeFolder(interactiveFallback = true): Promise<SharePointFolderInfo> {
+  const { siteId, driveId } = await resolveSharePointSiteAndDrive(interactiveFallback);
+
+  if (cachedQualidadeFolderId) {
+    return {
+      folderId: cachedQualidadeFolderId,
+      folderName: SHAREPOINT_QUALIDADE_FOLDER,
+      folderWebUrl: SHAREPOINT_QUALIDADE_URL,
+      siteId,
+      driveId,
+    };
+  }
+
+  const token = await getSharePointAccessToken(interactiveFallback);
+  const listChildrenUrl = `https://graph.microsoft.com/v1.0/sites/${siteId}/drives/${driveId}/root/children?$top=100`;
+  const listRes = await fetch(listChildrenUrl, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+  });
+
+  if (listRes.ok) {
+    const listData = await listRes.json();
+    const items: Array<{ id: string; name: string; webUrl?: string; folder?: any }> = listData.value || [];
+    const existing = items.find((i) => i.folder && i.name.trim().toUpperCase() === SHAREPOINT_QUALIDADE_FOLDER);
+    if (existing) {
+      cachedQualidadeFolderId = existing.id;
+      return {
+        folderId: existing.id,
+        folderName: existing.name,
+        folderWebUrl: existing.webUrl || SHAREPOINT_QUALIDADE_URL,
+        siteId,
+        driveId,
+      };
+    }
+  }
+
+  const createRes = await fetch(`https://graph.microsoft.com/v1.0/sites/${siteId}/drives/${driveId}/root/children`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      name: SHAREPOINT_QUALIDADE_FOLDER,
+      folder: {},
+      "@microsoft.graph.conflictBehavior": "rename",
+    }),
+  });
+
+  if (!createRes.ok) {
+    throw new Error(`Erro ao criar/acessar pasta QUALIDADE no SharePoint (${createRes.status})`);
+  }
+
+  const created = await createRes.json();
+  cachedQualidadeFolderId = created.id;
+  return {
+    folderId: created.id,
+    folderName: created.name || SHAREPOINT_QUALIDADE_FOLDER,
+    folderWebUrl: created.webUrl || SHAREPOINT_QUALIDADE_URL,
+    siteId,
+    driveId,
+  };
+}
+
+/**
+ * Envia uma evidência (foto ou vídeo) de RNC para a pasta QUALIDADE no SharePoint.
+ */
+export async function uploadQualidadeEvidenceToSharePoint(
+  file: File,
+  rncNumero: string,
+  interactiveFallback = true
+): Promise<{ id: string; name: string; url: string; path: string }> {
+  const folderInfo = await getOrCreateQualidadeFolder(interactiveFallback);
+  const safeNumero = rncNumero.replace(/[^\w.-]/g, "-");
+  const stampedName = `${safeNumero}_${Date.now()}_${file.name}`;
+  const renamedFile = new File([file], stampedName, { type: file.type });
+
+  const driveItem = await uploadFileToSharePoint(
+    renamedFile,
+    folderInfo,
+    undefined,
+    undefined,
+    interactiveFallback
+  );
+
+  return {
+    id: driveItem.id,
+    name: file.name,
+    url: driveItem.webUrl || driveItem["@microsoft.graph.downloadUrl"] || SHAREPOINT_QUALIDADE_URL,
+    path: `${SHAREPOINT_QUALIDADE_FOLDER}/${stampedName}`,
+  };
+}

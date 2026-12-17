@@ -126,18 +126,3 @@ BEGIN
   RETURN v_row;
 END;
 $$;
-
--- Bucket de evidências (fotos e vídeos)
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('rnc-evidencias', 'rnc-evidencias', true)
-ON CONFLICT (id) DO NOTHING;
-
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects' AND policyname = 'rnc_evidencias_auth_all') THEN
-    CREATE POLICY rnc_evidencias_auth_all ON storage.objects
-      FOR ALL TO authenticated
-      USING (bucket_id = 'rnc-evidencias')
-      WITH CHECK (bucket_id = 'rnc-evidencias');
-  END IF;
-END $$;

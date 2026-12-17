@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { uploadQualidadeEvidenceToSharePoint } from "@/lib/sharepointService";
 import { toast } from "sonner";
 import { RncEtapa, RncEvidencia, RncHistoricoItem, RncOcorrencia, RNC_ETAPAS } from "@/types/rnc";
 
@@ -60,31 +61,24 @@ export function useRnc() {
   }, [fetchAll]);
 
   const uploadEvidencias = useCallback(
-    async (files: File[]): Promise<RncEvidencia[]> => {
+    async (files: File[], rncNumero = "RNC"): Promise<RncEvidencia[]> => {
       const uploaded: RncEvidencia[] = [];
       for (const file of files) {
-        const ext = file.name.split(".").pop() || "bin";
-        const safePath = `${new Date().getFullYear()}/${crypto.randomUUID()}.${ext}`;
-        const { error: upErr } = await supabase.storage
-          .from("rnc-evidencias")
-          .upload(safePath, file, { contentType: file.type });
-
-        if (upErr) {
-          toast.error(`Erro ao enviar ${file.name}: ${upErr.message}`);
-          continue;
+        try {
+          const spItem = await uploadQualidadeEvidenceToSharePoint(file, rncNumero);
+          uploaded.push({
+            id: spItem.id,
+            name: spItem.name,
+            url: spItem.url,
+            path: spItem.path,
+            type: file.type,
+            size: file.size,
+            uploaded_at: new Date().toISOString(),
+            uploaded_by: userName,
+          });
+        } catch (err: any) {
+          toast.error(`Erro ao enviar ${file.name} para o SharePoint: ${err?.message || "Erro desconhecido"}`);
         }
-
-        const { data: pub } = supabase.storage.from("rnc-evidencias").getPublicUrl(safePath);
-        uploaded.push({
-          id: crypto.randomUUID(),
-          name: file.name,
-          url: pub.publicUrl,
-          path: safePath,
-          type: file.type,
-          size: file.size,
-          uploaded_at: new Date().toISOString(),
-          uploaded_by: userName,
-        });
       }
       return uploaded;
     },
@@ -104,11 +98,6 @@ export function useRnc() {
         return null;
       }
 
-      let evidencias: RncEvidencia[] = [];
-      if (input.files && input.files.length > 0) {
-        evidencias = await uploadEvidencias(input.files);
-      }
-
       const { data, error } = await supabase.rpc("create_rnc_ocorrencia" as any, {
         p_os_numero: input.os_numero || null,
         p_cliente: input.cliente,
@@ -117,7 +106,7 @@ export function useRnc() {
         p_vendedor: input.vendedor,
         p_reclamante: input.reclamante,
         p_descricao_falha: input.descricao_falha,
-        p_evidencias: evidencias,
+        p_evidencias: [],
         p_criado_por: user?.id || null,
         p_criado_por_nome: userName,
       });
@@ -128,6 +117,18 @@ export function useRnc() {
       }
 
       const created = data as unknown as RncOcorrencia;
+
+      if (input.files && input.files.length > 0) {
+        const evidencias = await uploadEvidencias(input.files, created.numero);
+        if (evidencias.length > 0) {
+          await supabase
+            .from("rnc_ocorrencias" as any)
+            .update({ evidencias })
+            .eq("id", created.id);
+          created.evidencias = evidencias;
+        }
+      }
+
       setOcorrencias((prev) => [created, ...prev]);
       toast.success(`RNC ${created.numero} criada com sucesso!`);
       return created;
