@@ -52,8 +52,8 @@ export default function ProductionPage() {
       <Layout
         sectorName="Qualidade — Controle de Não Conformidades (RNC)"
         permissions={permissions}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
+        searchQuery=""
+        onSearchChange={() => {}}
       >
         <QualidadeRncView readOnly={readOnly} />
       </Layout>
