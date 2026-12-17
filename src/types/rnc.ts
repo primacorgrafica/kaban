@@ -1,4 +1,5 @@
 export type RncEtapa = "entrada" | "analise" | "resolucao" | "fechamento" | "saida";
+export type RncTipoNf = "interna" | "externa";
 
 export const RNC_ETAPAS: { id: RncEtapa; label: string; description: string; color: string }[] = [
   { id: "entrada", label: "Entrada", description: "Registro manual da não conformidade", color: "border-blue-500/40 bg-blue-500/10 text-blue-400" },
@@ -41,6 +42,8 @@ export interface RncOcorrencia {
   encerrado_por_nome: string | null;
   encerrado_em: string | null;
   arquivado?: boolean;
+  tipo_nf?: RncTipoNf | null;
+  procedente?: boolean | null;
   created_at: string;
   updated_at: string;
 }

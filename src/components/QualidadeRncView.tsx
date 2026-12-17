@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
+import { toast } from "sonner";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
@@ -29,7 +30,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useRnc } from "@/hooks/useRnc";
-import { RNC_ETAPAS, RncEtapa, RncHistoricoItem, RncOcorrencia } from "@/types/rnc";
+import { RNC_ETAPAS, RncEtapa, RncHistoricoItem, RncOcorrencia, RncTipoNf } from "@/types/rnc";
 
 interface QualidadeRncViewProps {
   readOnly?: boolean;
@@ -76,6 +77,7 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
   const [formVendedor, setFormVendedor] = useState("");
   const [formReclamante, setFormReclamante] = useState("");
   const [formDescricao, setFormDescricao] = useState("");
+  const [formTipoNf, setFormTipoNf] = useState<RncTipoNf | "">("");
   const [formFiles, setFormFiles] = useState<File[]>([]);
 
   // Modal de detalhes/edição
@@ -93,6 +95,8 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
   const [editDescricao, setEditDescricao] = useState("");
   const [editCausa, setEditCausa] = useState("");
   const [editAcao, setEditAcao] = useState("");
+  const [editTipoNf, setEditTipoNf] = useState<RncTipoNf | "">("");
+  const [editProcedente, setEditProcedente] = useState<"sim" | "nao" | "">("");
 
   useEffect(() => {
     if (!selectedRnc) return;
@@ -105,6 +109,10 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
     setEditDescricao(selectedRnc.descricao_falha || "");
     setEditCausa(selectedRnc.causa || "");
     setEditAcao(selectedRnc.acao_corretiva || "");
+    setEditTipoNf(selectedRnc.tipo_nf || "");
+    setEditProcedente(
+      selectedRnc.procedente === true ? "sim" : selectedRnc.procedente === false ? "nao" : ""
+    );
 
     setLoadingHist(true);
     fetchHistorico(selectedRnc.id).then((rows) => {
@@ -158,6 +166,7 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
     setFormVendedor("");
     setFormReclamante("");
     setFormDescricao("");
+    setFormTipoNf("");
     setFormFiles([]);
   };
 
@@ -171,6 +180,7 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
       vendedor: formVendedor,
       reclamante: formReclamante,
       descricao_falha: formDescricao,
+      tipo_nf: formTipoNf || undefined,
       files: formFiles,
     });
     setCreating(false);
@@ -182,6 +192,11 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
 
   const handleSaveDetails = async () => {
     if (!selectedRnc) return;
+    if (selectedRnc.etapa === "analise" && !editProcedente) {
+      toast.error("Informe se a RNC é Procedente (Sim/Não) na etapa de Análise.");
+      return;
+    }
+    const procedenteValue = editProcedente === "sim" ? true : editProcedente === "nao" ? false : null;
     setSavingEdit(true);
     const ok = await updateRnc(selectedRnc, {
       os_numero: editOs.trim() || null,
@@ -193,6 +208,8 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
       descricao_falha: editDescricao.trim(),
       causa: editCausa.trim() || null,
       acao_corretiva: editAcao.trim() || null,
+      tipo_nf: editTipoNf || null,
+      procedente: procedenteValue,
     });
     setSavingEdit(false);
     if (ok) {
@@ -209,6 +226,8 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
               descricao_falha: editDescricao.trim(),
               causa: editCausa.trim() || null,
               acao_corretiva: editAcao.trim() || null,
+              tipo_nf: editTipoNf || null,
+              procedente: procedenteValue,
             }
           : null
       );
@@ -233,8 +252,17 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
   const handleMove = async (rnc: RncOcorrencia, target: RncEtapa) => {
     const currentWithEdits: RncOcorrencia =
       selectedRnc && selectedRnc.id === rnc.id
-        ? { ...rnc, causa: editCausa.trim() || null, acao_corretiva: editAcao.trim() || null }
+        ? {
+            ...rnc,
+            causa: editCausa.trim() || null,
+            acao_corretiva: editAcao.trim() || null,
+            procedente: editProcedente === "sim" ? true : editProcedente === "nao" ? false : null,
+          }
         : rnc;
+    if (currentWithEdits.etapa === "analise" && target !== "entrada" && currentWithEdits.procedente == null) {
+      toast.error("Marque se a RNC é Procedente (Sim/Não) antes de avançar da etapa de Análise.");
+      return;
+    }
     const ok = await moveRnc(currentWithEdits, target);
     if (ok && selectedRnc && selectedRnc.id === rnc.id) {
       setSelectedRnc((prev) => (prev ? { ...prev, etapa: target } : null));
@@ -483,9 +511,21 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-xs font-mono-tech font-bold text-primary">{o.numero}</span>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-xs font-mono-tech font-bold text-primary">{o.numero}</span>
+                            {o.tipo_nf === "interna" && (
+                              <span className="text-[10px] px-2 py-0.5 rounded-md border border-amber-500/40 bg-amber-500/15 text-amber-400 font-bold uppercase tracking-wide">
+                                INTERNA
+                              </span>
+                            )}
+                            {o.tipo_nf === "externa" && (
+                              <span className="text-[10px] px-2 py-0.5 rounded-md border border-red-500/40 bg-red-500/15 text-red-400 font-bold uppercase tracking-wide">
+                                EXTERNA
+                              </span>
+                            )}
+                          </div>
                           {o.os_numero && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted font-mono-tech">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted font-mono-tech shrink-0">
                               OS {o.os_numero}
                             </span>
                           )}
@@ -494,6 +534,18 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
                         <div className="text-xs font-semibold truncate">{o.cliente}</div>
                         <div className="text-[11px] text-muted-foreground truncate">{o.servico}</div>
                         <p className="text-[11px] text-muted-foreground line-clamp-2">{o.descricao_falha}</p>
+
+                        <div className="space-y-0.5 pt-1 text-[10px] text-muted-foreground">
+                          <div className="flex items-center justify-between gap-1">
+                            <span>Criado: {format(new Date(o.created_at), "dd/MM HH:mm", { locale: ptBR })}</span>
+                            <span>Mov.: {format(new Date(o.updated_at), "dd/MM HH:mm", { locale: ptBR })}</span>
+                          </div>
+                          {(o.encerrado_por_nome || o.criado_por_nome) && (
+                            <div className="truncate">
+                              Por: {o.encerrado_por_nome || o.criado_por_nome}
+                            </div>
+                          )}
+                        </div>
 
                         <div className="flex items-center justify-between pt-1 border-t border-border/40 text-[10px] text-muted-foreground">
                           <span className="flex items-center gap-1">
@@ -556,6 +608,19 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
             <div className="space-y-1">
               <Label className="text-xs">OS</Label>
               <Input value={formOs} onChange={(e) => setFormOs(e.target.value)} placeholder="Número da OS" className="h-8 text-xs" />
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs">Tipo de NF</Label>
+              <Select value={formTipoNf} onValueChange={(v) => setFormTipoNf(v as RncTipoNf)}>
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue placeholder="Selecione..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="interna">Interna</SelectItem>
+                  <SelectItem value="externa">Externa</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-1">
@@ -702,6 +767,49 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
                   <div className="space-y-1">
                     <Label className="text-xs">OS</Label>
                     <Input value={editOs} onChange={(e) => setEditOs(e.target.value)} disabled={readOnly} className="h-8 text-xs" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Tipo de NF</Label>
+                    <Select
+                      value={editTipoNf}
+                      onValueChange={(v) => setEditTipoNf(v as RncTipoNf)}
+                      disabled={readOnly}
+                    >
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue placeholder="Selecione..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="interna">Interna</SelectItem>
+                        <SelectItem value="externa">Externa</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">
+                      Procedente {selectedRnc.etapa === "analise" && <span className="text-destructive">*</span>}
+                    </Label>
+                    <div className="flex items-center gap-2 h-8">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={editProcedente === "sim" ? "default" : "outline"}
+                        onClick={() => !readOnly && setEditProcedente("sim")}
+                        disabled={readOnly}
+                        className="h-8 flex-1 text-xs"
+                      >
+                        Sim
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={editProcedente === "nao" ? "destructive" : "outline"}
+                        onClick={() => !readOnly && setEditProcedente("nao")}
+                        disabled={readOnly}
+                        className="h-8 flex-1 text-xs"
+                      >
+                        Não
+                      </Button>
+                    </div>
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs">Quantidade</Label>

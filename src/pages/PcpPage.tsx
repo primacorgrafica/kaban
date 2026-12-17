@@ -4,6 +4,7 @@ import { Layout } from "@/components/Layout";
 import { useAuth } from "@/hooks/useAuth";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useMuralAlertas } from "@/hooks/useMuralAlertas";
+import { useRnc } from "@/hooks/useRnc";
 import { supabase } from "@/integrations/supabase/client";
 import { format, parseISO, isToday } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -369,6 +370,11 @@ export default function PcpPage() {
   });
 
   const { activeStatusBySector } = useMuralAlertas();
+  const { ocorrencias: rncOcorrencias } = useRnc();
+  const activeNcs = useMemo(
+    () => rncOcorrencias.filter((o) => !o.arquivado && (o.etapa === "entrada" || o.etapa === "analise")),
+    [rncOcorrencias]
+  );
 
   const getSectorBoxBorderClass = (setorKey: "pre_impressao" | "digital" | "producao" | "expedicao") => {
     const st = activeStatusBySector[setorKey];
@@ -1313,6 +1319,26 @@ export default function PcpPage() {
               </div>
             </div>
           </div>
+
+          {activeNcs.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              {activeNcs.map((nc) => (
+                <div
+                  key={nc.id}
+                  onClick={() => !isTvMode && navigate("/qualidade")}
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border border-amber-500/50 bg-amber-500/15 text-amber-300 shadow-xs animate-pulse ${
+                    !isTvMode ? "cursor-pointer hover:bg-amber-500/25 transition-colors" : ""
+                  }`}
+                  title={`NC ${nc.numero} - ${nc.cliente} (${nc.etapa === "entrada" ? "Entrada" : "Análise"})`}
+                >
+                  <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
+                  <span className="text-xs font-bold tracking-wide whitespace-nowrap">
+                    NC {nc.numero} - {nc.cliente}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Relógio Digital & Botões de Ação */}

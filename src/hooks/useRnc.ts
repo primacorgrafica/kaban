@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { uploadQualidadeEvidenceToSharePoint } from "@/lib/sharepointService";
 import { toast } from "sonner";
-import { RncEtapa, RncEvidencia, RncHistoricoItem, RncOcorrencia, RNC_ETAPAS } from "@/types/rnc";
+import { RncEtapa, RncEvidencia, RncHistoricoItem, RncOcorrencia, RncTipoNf, RNC_ETAPAS } from "@/types/rnc";
 
 export interface CreateRncInput {
   os_numero?: string;
@@ -13,6 +13,7 @@ export interface CreateRncInput {
   vendedor: string;
   reclamante: string;
   descricao_falha: string;
+  tipo_nf?: RncTipoNf;
   files?: File[];
 }
 
@@ -120,6 +121,13 @@ export function useRnc() {
       }
 
       const created = data as unknown as RncOcorrencia;
+
+      if (input.tipo_nf) {
+        await supabase
+          .from("rnc_ocorrencias" as any)
+          .update({ tipo_nf: input.tipo_nf })
+          .eq("id", created.id);
+      }
 
       if (input.files && input.files.length > 0) {
         const evidencias = await uploadEvidencias(input.files, created.numero);
