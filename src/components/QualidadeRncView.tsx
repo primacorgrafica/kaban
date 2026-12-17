@@ -272,35 +272,6 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
             />
           </div>
 
-          <Select value={etapaFilter} onValueChange={setEtapaFilter}>
-            <SelectTrigger className="h-8 w-[145px] text-xs">
-              <SelectValue placeholder="Etapa" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="todas">Todas as etapas</SelectItem>
-              {RNC_ETAPAS.map((et) => (
-                <SelectItem key={et.id} value={et.id}>
-                  {et.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Input
-            type="date"
-            value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
-            className="h-8 w-[135px] text-xs"
-            title="Data inicial"
-          />
-          <Input
-            type="date"
-            value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
-            className="h-8 w-[135px] text-xs"
-            title="Data final"
-          />
-
           <Button
             variant={showArchived ? "secondary" : "outline"}
             size="sm"
