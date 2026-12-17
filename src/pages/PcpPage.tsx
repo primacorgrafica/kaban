@@ -1321,22 +1321,21 @@ export default function PcpPage() {
           </div>
 
           {activeNcs.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              {activeNcs.map((nc) => (
-                <div
-                  key={nc.id}
-                  onClick={() => !isTvMode && navigate("/qualidade")}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border border-amber-500/50 bg-amber-500/15 text-amber-300 shadow-xs animate-pulse ${
-                    !isTvMode ? "cursor-pointer hover:bg-amber-500/25 transition-colors" : ""
-                  }`}
-                  title={`NC ${nc.numero} - ${nc.cliente} (${nc.etapa === "entrada" ? "Entrada" : "Análise"})`}
-                >
-                  <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
-                  <span className="text-xs font-bold tracking-wide whitespace-nowrap">
-                    NC {nc.numero}
-                  </span>
-                </div>
-              ))}
+            <div
+              onClick={() => !isTvMode && navigate("/qualidade")}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border border-amber-500/50 bg-amber-500/15 text-amber-300 shadow-xs animate-pulse shrink-0 ${
+                !isTvMode ? "cursor-pointer hover:bg-amber-500/25 transition-colors" : ""
+              }`}
+              title={activeNcs
+                .map((nc) => `NC ${nc.numero} - ${nc.cliente} (${nc.etapa === "entrada" ? "Entrada" : "Análise"})`)
+                .join("\n")}
+            >
+              <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
+              <span className="text-xs font-bold tracking-wide whitespace-nowrap">
+                {activeNcs.length === 1
+                  ? `NC ${activeNcs[0].numero}`
+                  : `NC ${activeNcs[0].numero} +${activeNcs.length - 1}`}
+              </span>
             </div>
           )}
         </div>
