@@ -1464,20 +1464,66 @@ export async function uploadFileToSharePoint(
   abortSignal?: AbortSignal,
   interactiveFallback = true
 ): Promise<DriveItemResponse> {
-  const token = await getSharePointAccessToken(interactiveFallback);
   const { siteId, driveId, folderId } = folderInfo;
   const fileName = file.name;
 
   // Sanitiza nome do arquivo para o SharePoint (remove : * ? " < > | # %)
   const safeFileName = fileName.replace(/[:*?"<>|#%]/g, "_");
 
-  // CASO 1: Arquivos menores que 4 MB (Upload direto)
-  if (file.size < DIRECT_UPLOAD_LIMIT_BYTES) {
-    return uploadSmallFile(file, siteId, driveId, folderId, safeFileName, token, onProgress, abortSignal);
+  const maxAttempts = 3;
+  let lastError: any = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    if (abortSignal?.aborted) {
+      throw new Error("Upload cancelado pelo usuário.");
+    }
+
+    try {
+      const token = await getSharePointAccessToken(interactiveFallback);
+
+      if (file.size < DIRECT_UPLOAD_LIMIT_BYTES) {
+        return await uploadSmallFile(file, siteId, driveId, folderId, safeFileName, token, onProgress, abortSignal);
+      }
+
+      return await uploadLargeFileInChunks(file, siteId, driveId, folderId, safeFileName, token, onProgress, abortSignal);
+    } catch (err: any) {
+      lastError = err;
+      const msg = String(err?.message || err || "");
+
+      if (abortSignal?.aborted || msg.includes("cancelado pelo usuário")) {
+        throw err;
+      }
+
+      addSharePointLog(
+        "upload",
+        "error",
+        `Tentativa ${attempt}/${maxAttempts} falhou para "${fileName}" (${(file.size / 1024 / 1024).toFixed(2)} MB): ${msg}`
+      );
+
+      try {
+        const prev = JSON.parse(localStorage.getItem("sp_error_logs") || "[]");
+        const next = [
+          {
+            at: new Date().toISOString(),
+            file: fileName,
+            size: file.size,
+            attempt,
+            error: msg,
+          },
+          ...(Array.isArray(prev) ? prev : []),
+        ].slice(0, 50);
+        localStorage.setItem("sp_error_logs", JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 1000 * Math.pow(2, attempt - 1)));
+      }
+    }
   }
 
-  // CASO 2: Arquivos grandes (>= 4 MB) via Upload Session em Chunks
-  return uploadLargeFileInChunks(file, siteId, driveId, folderId, safeFileName, token, onProgress, abortSignal);
+  throw lastError || new Error(`Falha ao enviar "${fileName}" para o SharePoint.`);
 }
 
 /**

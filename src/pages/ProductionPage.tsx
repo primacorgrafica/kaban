@@ -49,7 +49,12 @@ export default function ProductionPage() {
 
   if (activeDepartment === "qualidade") {
     return (
-      <Layout sectorName="Qualidade — Controle de Não Conformidades (RNC)">
+      <Layout
+        sectorName="Qualidade — Controle de Não Conformidades (RNC)"
+        permissions={permissions}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+      >
         <QualidadeRncView readOnly={readOnly} />
       </Layout>
     );
