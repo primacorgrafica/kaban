@@ -17,6 +17,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { LayoutGrid, TableProperties } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ProductionTable } from "@/components/ProductionTable";
+import { QualidadeRncView } from "@/components/QualidadeRncView";
 import { useOrderHighlight } from "@/hooks/useOrderHighlight";
 
 const VALID_DEPARTMENTS: Department[] = ["qualidade", "ctp", "digital", "compras", "manutencao"];
@@ -45,6 +46,14 @@ export default function ProductionPage() {
     activeDepartment === "ctp" ||
     activeDepartment === "digital";
   const readOnly = permissions.isViewOnly;
+
+  if (activeDepartment === "qualidade") {
+    return (
+      <Layout sectorName="Qualidade — Controle de Não Conformidades (RNC)">
+        <QualidadeRncView readOnly={readOnly} />
+      </Layout>
+    );
+  }
 
   const {
     searchQuery,

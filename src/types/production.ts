@@ -31,6 +31,9 @@ export const QUALIDADE_DEPARTMENT: DepartmentConfig = {
   label: "Qualidade",
   statuses: [
     { id: "entrada", label: "Entrada", colorKey: "entrada" },
+    { id: "analise", label: "Análise", colorKey: "revisao" },
+    { id: "resolucao", label: "Resolução", colorKey: "andamento" },
+    { id: "fechamento", label: "Fechamento", colorKey: "aprovacao" },
     { id: "saida", label: "Saída", colorKey: "concluido" },
   ],
 };
