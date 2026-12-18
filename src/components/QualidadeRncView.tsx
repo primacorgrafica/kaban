@@ -611,7 +611,7 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs">Tipo de NF</Label>
+              <Label className="text-xs">Tipo de NC</Label>
               <Select value={formTipoNf} onValueChange={(v) => setFormTipoNf(v as RncTipoNf)}>
                 <SelectTrigger className="h-8 text-xs">
                   <SelectValue placeholder="Selecione..." />
@@ -753,7 +753,7 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
                     <Input value={editOs} onChange={(e) => setEditOs(e.target.value)} disabled={readOnly} className="h-8 text-xs" />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Tipo de NF</Label>
+                    <Label className="text-xs">Tipo de NC</Label>
                     <Select
                       value={editTipoNf}
                       onValueChange={(v) => setEditTipoNf(v as RncTipoNf)}
