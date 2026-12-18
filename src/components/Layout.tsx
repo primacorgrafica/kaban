@@ -813,9 +813,6 @@ export function Layout({ children, searchQuery, onSearchChange, onAddOrder, acti
               onClear={limparAvisos}
               onViewAviso={(aviso) => setViewingAviso(aviso)}
             />
-            {permissions.canCreateOS && location.pathname !== "/faturamento" && location.pathname !== "/comercial" && location.pathname !== "/manutencao" && location.pathname !== "/compras" && location.pathname !== "/entregas" && location.pathname !== "/pcp" && (
-              <CreateOrderDialog onAdd={onAddOrder} />
-            )}
             {permissions.canCreateOS && location.pathname === "/manutencao" && (
               <CreateOMDialog />
             )}

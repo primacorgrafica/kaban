@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useOrders } from "@/hooks/useOrders";
 import { usePermissions } from "@/hooks/usePermissions";
+import { CreateOrderDialog } from "@/components/CreateOrderDialog";
 import { useAuth } from "@/hooks/useAuth";
 import { Layout } from "@/components/Layout";
 import { KanbanBoard } from "@/components/KanbanBoard";
@@ -179,7 +180,9 @@ const Index = () => {
         <div className="flex flex-col min-h-full gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <KanbanFiltersBar filters={filters} onChange={setFilters} orders={activeOrders} />
-            <div className="flex items-center bg-card/85 dark:bg-[#11212D]/85 backdrop-blur-xl p-1 rounded-xl border border-border/80 dark:border-[#4A5C6A]/35 shrink-0 shadow-xs">
+            <div className="flex items-center gap-2 shrink-0">
+              {perms.canCreateOS && <CreateOrderDialog onAdd={addOrder} />}
+              <div className="flex items-center bg-card/85 dark:bg-[#11212D]/85 backdrop-blur-xl p-1 rounded-xl border border-border/80 dark:border-[#4A5C6A]/35 shrink-0 shadow-xs">
               <Button
                 variant={viewMode === "kanban" ? "secondary" : "ghost"}
                 size="sm"
@@ -206,6 +209,7 @@ const Index = () => {
               >
                 <TableProperties className="h-3.5 w-3.5 mr-1.5" /> Tabela
               </Button>
+              </div>
             </div>
           </div>
 

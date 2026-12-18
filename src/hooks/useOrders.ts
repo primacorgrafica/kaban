@@ -551,6 +551,13 @@ export function useOrders() {
         return null;
       }
 
+      if (created) {
+        setOrders((prev) => {
+          if (prev.some((o) => o.id === created.id)) return prev;
+          return [...prev, created as Order];
+        });
+      }
+
       // Sincroniza vínculos de O.S. relacionadas bidirecionalmente
       if (created?.id && data.related_order_ids && data.related_order_ids.length > 0) {
         void syncOrderRelations(created.id, data.related_order_ids, user?.id);

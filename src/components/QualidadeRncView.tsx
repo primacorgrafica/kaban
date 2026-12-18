@@ -320,7 +320,7 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
         {!readOnly && (
           <Button size="sm" onClick={() => setCreateOpen(true)} className="h-8 gap-1.5 text-xs">
             <Plus className="h-3.5 w-3.5" />
-            Nova RNC
+            Nova NC
           </Button>
         )}
       </div>
