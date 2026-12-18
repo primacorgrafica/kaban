@@ -574,6 +574,18 @@ export function QualidadeRncView({ readOnly = false }: QualidadeRncViewProps) {
                                   <ArrowRight className="h-3 w-3" />
                                 </button>
                               )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (window.confirm(`Deseja realmente excluir a NC ${o.numero}?`)) {
+                                    void deleteManyRnc([o.id]);
+                                  }
+                                }}
+                                className="p-1 rounded hover:bg-rose-500/15 text-rose-500 hover:text-rose-400"
+                                title="Excluir NC"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
                               {etapa.id === "saida" && (
                                 <button
                                   type="button"
