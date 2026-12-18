@@ -1338,12 +1338,17 @@ export default function PcpPage() {
                   })
                   .join("\n")}
               >
-                <AlertTriangle className={`h-4 w-4 shrink-0 ${hasExterna ? "text-red-400" : "text-amber-400"}`} />
-                <span className="text-xs font-bold tracking-wide whitespace-nowrap">
+                <AlertTriangle className={`h-5 w-5 shrink-0 ${hasExterna ? "text-red-400" : "text-amber-400"}`} />
+                <span className="text-sm font-bold tracking-wide whitespace-nowrap px-1 py-0.5">
                   {activeNcs.length === 1
                     ? `NC ${activeNcs[0].numero}`
                     : `NC ${activeNcs[0].numero} +${activeNcs.length - 1}`}
                 </span>
+                {activeNcs[0].cliente && (
+                  <span className="text-sm font-semibold opacity-90 truncate max-w-[200px] pr-1">
+                    — {activeNcs[0].cliente}
+                  </span>
+                )}
               </div>
             );
           })()}
