@@ -472,19 +472,6 @@ export function KanbanBoard({ orders, onUpdate, onMove, onArchive, onDelete, onD
                         </p>
                       </div>
                     )}
-                    {pendingMove.toStatus === "aguardando_prova" && onSendToExpedicao && (
-                      <div className="flex items-center gap-2 mt-4 p-3 rounded-lg border border-border bg-muted/50">
-                        <Checkbox
-                          id="send-expedicao"
-                          checked={sendToExpedicao}
-                          onCheckedChange={(v) => setSendToExpedicao(!!v)}
-                        />
-                        <Label htmlFor="send-expedicao" className="text-sm font-medium cursor-pointer flex items-center gap-1.5">
-                          <Truck className="h-4 w-4 text-primary" />
-                          Enviar também para Expedição (Entrada)
-                        </Label>
-                      </div>
-                    )}
 
                     {(() => {
                       const isTargetSaida = pendingMove.toStatus === "arquivo_liberado" || (pendingMove.toStatus as string) === "saida";
