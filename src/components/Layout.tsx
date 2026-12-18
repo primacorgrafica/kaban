@@ -139,7 +139,7 @@ export function Layout({ children, searchQuery, onSearchChange, onAddOrder, acti
     }
 
     const NON_PRODUCTION_SECTORS = ["faturamento", "compras", "manutencao", "provas"];
-    const [prodResult, preResult] = await Promise.all([
+    const [prodResult, preResult, rncResult] = await Promise.all([
       supabase
         .from("orders")
         .select("setor, setor_status, titulo")
@@ -153,6 +153,10 @@ export function Layout({ children, searchQuery, onSearchChange, onAddOrder, acti
         .or("setor.is.null,setor.eq.desenvolvimento")
         .eq("arquivado", false)
         .neq("status", "arquivo_liberado"),
+      supabase
+        .from("rnc_ocorrencias" as any)
+        .select("id", { count: "exact", head: true })
+        .eq("arquivado", false),
     ]);
 
     if (prodResult.error || preResult.error) {
@@ -191,6 +195,9 @@ export function Layout({ children, searchQuery, onSearchChange, onAddOrder, acti
       counts["pre_impressao"] = preTitulos.size;
     } else {
       counts["pre_impressao"] = 0;
+    }
+    if (rncResult && !rncResult.error && rncResult.count !== null) {
+      counts["qualidade"] = rncResult.count;
     }
     cachedDeptCounts = counts;
     setDeptCounts(counts);
