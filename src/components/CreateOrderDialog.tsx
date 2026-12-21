@@ -569,7 +569,9 @@ export function CreateOrderDialog({
             orderToEdit.id,
             form.related_order_ids,
             user?.id,
-            orderToEdit.related_order_ids || getEffectiveRelatedOrders(orderToEdit)
+            orderToEdit.related_order_ids?.length
+              ? orderToEdit.related_order_ids
+              : getEffectiveRelatedOrders(orderToEdit)
           );
         } catch (relErr) {
           console.warn("[CreateOrderDialog] Aviso ao sincronizar relações:", relErr);

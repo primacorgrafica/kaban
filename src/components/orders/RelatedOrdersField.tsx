@@ -4,6 +4,7 @@ import {
   searchOrdersForRelation,
   getRelatedOrdersInfo,
   getSectorFriendlyLabel,
+  cleanOsNumber,
 } from "@/lib/orderRelationsService";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -96,8 +97,13 @@ export function RelatedOrdersField({
     setShowDropdown(false);
   };
 
-  const handleRemoveOrder = (idToRemove: string) => {
-    const nextIds = selectedOrderIds.filter((id) => id !== idToRemove);
+  const handleRemoveOrder = (itemToRemove: RelatedOrderSummary) => {
+    const cleanNum = cleanOsNumber(itemToRemove.titulo);
+    const nextIds = selectedOrderIds.filter((id) => {
+      if (id === itemToRemove.id || id === itemToRemove.titulo) return false;
+      if (cleanNum && cleanOsNumber(id) === cleanNum) return false;
+      return true;
+    });
     onChange(nextIds);
   };
 
@@ -153,7 +159,10 @@ export function RelatedOrdersField({
               </div>
             ) : (
               searchResults.map((res) => {
-                const isSelected = selectedOrderIds.includes(res.id);
+                const cleanResNum = cleanOsNumber(res.titulo);
+                const isSelected = selectedOrderIds.some(
+                  (id) => id === res.id || id === res.titulo || (cleanResNum && cleanOsNumber(id) === cleanResNum)
+                );
                 return (
                   <button
                     key={res.id}
@@ -242,7 +251,7 @@ export function RelatedOrdersField({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  onClick={() => handleRemoveOrder(item.id)}
+                  onClick={() => handleRemoveOrder(item)}
                   title={`Remover vínculo com a O.S. #${item.titulo}`}
                   className="h-6 w-6 text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 rounded-md shrink-0"
                 >
