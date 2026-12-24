@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   CommandDialog,
@@ -29,11 +29,13 @@ import {
   MessageSquare,
   PrinterCheck,
   Megaphone,
+  Loader2,
 } from "lucide-react";
 import { Order } from "@/types/order";
 import { useTheme } from "next-themes";
 import { Badge } from "@/components/ui/badge";
 import { cleanOsNumber } from "./ProductionCard";
+import { searchOrdersGlobally, getOrderLocationInfo } from "@/lib/globalOrderSearch";
 
 interface CommandPaletteProps {
   open: boolean;
@@ -56,6 +58,55 @@ export function CommandPalette({
 }: CommandPaletteProps) {
   const navigate = useNavigate();
   const { theme, setTheme } = useTheme();
+  const [query, setQuery] = useState("");
+  const [remoteOrders, setRemoteOrders] = useState<Order[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setQuery("");
+      setRemoteOrders([]);
+      setSearching(false);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    const q = query.trim();
+    if (!open || !q) {
+      setRemoteOrders([]);
+      setSearching(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSearching(true);
+    const timer = setTimeout(() => {
+      void searchOrdersGlobally(q, 25)
+        .then((res) => {
+          if (!cancelled) setRemoteOrders(res);
+        })
+        .catch(() => {
+          if (!cancelled) setRemoteOrders([]);
+        })
+        .finally(() => {
+          if (!cancelled) setSearching(false);
+        });
+    }, 180);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [open, query]);
+
+  const displayOrders = useMemo(() => {
+    const map = new Map<string, Order>();
+    for (const o of remoteOrders) map.set(o.id, o);
+    for (const o of orders) {
+      if (!map.has(o.id)) map.set(o.id, o);
+    }
+    return Array.from(map.values());
+  }, [remoteOrders, orders]);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -76,10 +127,21 @@ export function CommandPalette({
 
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>
-      <CommandInput placeholder="Digite uma ação, setor ou número de O.S. (ex: 71200, Bioclin, Nova O.S.)..." />
+      <CommandInput
+        value={query}
+        onValueChange={setQuery}
+        placeholder="Digite uma ação, setor ou número de O.S. (ex: 71200, Bioclin, Nova O.S.)..."
+      />
       <CommandList className="max-h-[380px] scrollbar-tech">
         <CommandEmpty className="py-6 text-center text-xs text-muted-foreground">
-          Nenhum resultado encontrado.
+          {searching ? (
+            <span className="inline-flex items-center gap-2">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Buscando O.S. em todos os setores...
+            </span>
+          ) : (
+            "Nenhum resultado encontrado."
+          )}
         </CommandEmpty>
 
         {/* Ações Rápidas */}
@@ -202,47 +264,64 @@ export function CommandPalette({
         </CommandGroup>
 
         {/* Ordens de Serviço Recentes / Localizadas */}
-        {orders.length > 0 && (
+        {displayOrders.length > 0 && (
           <>
             <CommandSeparator />
-            <CommandGroup heading={`Ordens de Serviço (${orders.length})`}>
-              {orders.slice(0, 15).map((order) => (
-                <CommandItem
-                  key={order.id}
-                  onSelect={() => {
-                    onOpenChange(false);
-                    if (onSelectOrder) onSelectOrder(order);
-                  }}
-                  className="flex items-center justify-between cursor-pointer py-2"
-                >
-                  <div className="flex items-center gap-2 overflow-hidden">
-                    <span className="font-mono-tech font-bold text-xs text-primary shrink-0">
-                      {cleanOsNumber(order.titulo) || order.titulo?.replace(/^#+/, "")}
-                    </span>
-                    {order.os_anterior && (
-                      <span className="font-mono-tech text-[10px] font-bold px-1 py-0.2 rounded bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 shrink-0">
-                        REP #{order.os_anterior}
+            <CommandGroup heading={`Ordens de Serviço (${displayOrders.length})`}>
+              {displayOrders.slice(0, 25).map((order) => {
+                const loc = getOrderLocationInfo(order);
+                const searchableValue = [
+                  cleanOsNumber(order.titulo) || order.titulo,
+                  order.cliente,
+                  order.descricao,
+                  order.vendedor,
+                  order.operador,
+                  order.os_anterior,
+                  ...(order.processos || []),
+                  loc.fullLabel,
+                ]
+                  .filter(Boolean)
+                  .join(" ");
+
+                return (
+                  <CommandItem
+                    key={order.id}
+                    value={searchableValue}
+                    onSelect={() => {
+                      onOpenChange(false);
+                      if (onSelectOrder) onSelectOrder(order);
+                    }}
+                    className="flex items-center justify-between cursor-pointer py-2"
+                  >
+                    <div className="flex items-center gap-2 overflow-hidden">
+                      <span className="font-mono-tech font-bold text-xs text-primary shrink-0">
+                        {cleanOsNumber(order.titulo) || order.titulo?.replace(/^#+/, "")}
                       </span>
-                    )}
-                    <span className="text-xs font-semibold text-foreground truncate max-w-[140px]">
-                      {order.cliente}
-                    </span>
-                    <span className="text-[11px] text-muted-foreground truncate hidden sm:inline max-w-[200px]">
-                      {order.descricao}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {order.urgente && (
-                      <Badge variant="destructive" className="text-[9px] px-1.5 py-0 uppercase font-mono-tech">
-                        Urgente
-                      </Badge>
-                    )}
-                    <span className="text-[10px] text-muted-foreground font-mono-tech uppercase">
-                      {order.setor || "Pré"}
-                    </span>
-                  </div>
-                </CommandItem>
-              ))}
+                      {order.os_anterior && (
+                        <span className="font-mono-tech text-[10px] font-bold px-1 py-0.2 rounded bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 shrink-0">
+                          REP #{order.os_anterior}
+                        </span>
+                      )}
+                      <span className="text-xs font-semibold text-foreground truncate max-w-[140px]">
+                        {order.cliente}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground truncate hidden sm:inline max-w-[160px]">
+                        {order.descricao}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {order.urgente && (
+                        <Badge variant="destructive" className="text-[9px] px-1.5 py-0 uppercase font-mono-tech">
+                          Urgente
+                        </Badge>
+                      )}
+                      <span className="text-[10px] text-muted-foreground font-mono-tech uppercase truncate max-w-[150px]">
+                        {loc.fullLabel}
+                      </span>
+                    </div>
+                  </CommandItem>
+                );
+              })}
             </CommandGroup>
           </>
         )}

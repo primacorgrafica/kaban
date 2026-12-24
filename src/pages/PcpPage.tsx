@@ -12,11 +12,19 @@ import { subscribeOrders, subscribeOrdersIncremental } from "@/lib/realtimeManag
 import {
   Tv, Maximize2, Minimize2, Volume2, VolumeX, Clock,
   CheckCircle2, Layers, RefreshCw,
-  AlertTriangle, Zap, Monitor, Factory, Truck, Link2, Snowflake
+  AlertTriangle, Zap, Monitor, Factory, Truck, Link2, Snowflake,
+  Search, X, ArrowRight, MapPin, RotateCcw, Archive, User, HardHat
 } from "lucide-react";
 import { SnowfallOverlay } from "@/components/pcp/SnowfallOverlay";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Order } from "@/types/order";
+import { OrderDetailDialog } from "@/components/OrderDetailDialog";
+import { getOrderRevision } from "@/lib/orderRevision";
+import { searchOrdersGlobally, getOrderLocationInfo } from "@/lib/globalOrderSearch";
+import { formatVendedorNome } from "@/lib/vendedores";
+import { sortAndFilterProcessos, getProcessoCor } from "@/lib/processos";
+import { toast } from "sonner";
 import logoSidebar from "@/assets/logo-sidebar.png";
 import logoLight from "@/assets/logo.png";
 import mascoteImg from "@/assets/mascote.png";
@@ -336,10 +344,14 @@ function speakOsLiberada(titulo: string) {
 
 export default function PcpPage() {
   const navigate = useNavigate();
-  const { user, authReady } = useAuth();
+  const { user, authReady, canAccessSector, isAdmin } = useAuth();
   const permissions = usePermissions();
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [globalSearchResults, setGlobalSearchResults] = useState<Order[]>([]);
+  const [globalSearchLoading, setGlobalSearchLoading] = useState(false);
+  const [searchViewMode, setSearchViewMode] = useState<"global" | "columns">("global");
+  const [inspectOrder, setInspectOrder] = useState<Order | null>(null);
   const [liberadas, setLiberadas] = useState<LiberadaEntry[]>([]);
   const [emitidas, setEmitidas] = useState<EmitidaEntry[]>([]);
   const [expedicao, setExpedicao] = useState<ExpedicaoEntry[]>([]);
@@ -1030,6 +1042,71 @@ export default function PcpPage() {
     return () => clearInterval(interval);
   }, []);
 
+  // Busca global em todas as O.S. (todos os setores, etapas e arquivadas) quando o usuário digita no campo de busca do Painel
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q) {
+      setGlobalSearchResults([]);
+      setGlobalSearchLoading(false);
+      return;
+    }
+
+    setSearchViewMode("global");
+    setGlobalSearchLoading(true);
+    let cancelled = false;
+
+    const timer = setTimeout(() => {
+      void searchOrdersGlobally(q, 60)
+        .then((results) => {
+          if (!cancelled) {
+            setGlobalSearchResults(results);
+          }
+        })
+        .catch((err) => {
+          console.warn("[Painel:BuscaGlobal] Erro ao buscar O.S.:", err);
+          if (!cancelled) setGlobalSearchResults([]);
+        })
+        .finally(() => {
+          if (!cancelled) setGlobalSearchLoading(false);
+        });
+    }, 200);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchQuery]);
+
+  const handleNavigateToGlobalOrder = (order: Order, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (isTvMode) return;
+    const loc = getOrderLocationInfo(order);
+    const targetSector = (order.setor || "").toLowerCase().trim();
+    if (targetSector && targetSector !== "pre_impressao" && targetSector !== "desenvolvimento" && !order.arquivado && !isAdmin) {
+      if (!canAccessSector(targetSector)) {
+        toast.warning(
+          `A O.S. #${cleanOsTitle(order.titulo)} está em ${loc.fullLabel}, mas seu perfil não possui acesso a este setor.`
+        );
+        return;
+      }
+    }
+    navigate(`${loc.route}?highlight=${order.id}`);
+  };
+
+  const handleUpdateInspectOrder = async (id: string, data: Partial<Order>) => {
+    const { error } = await supabase
+      .from("orders")
+      .update({ ...data, atualizado_por: user?.id || null } as any)
+      .eq("id", id);
+    if (error) {
+      toast.error("Erro ao atualizar O.S.");
+    } else {
+      toast.success("O.S. atualizada!");
+      setInspectOrder((prev) => (prev ? { ...prev, ...data } : null));
+      setGlobalSearchResults((prev) => prev.map((o) => (o.id === id ? { ...o, ...data } : o)));
+    }
+  };
+
   const liberadasGrouped = useMemo(() => {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const q = searchQuery.trim().toLowerCase();
@@ -1411,6 +1488,219 @@ export default function PcpPage() {
         </div>
       </div>
 
+      {/* BARRA DE BUSCA GLOBAL NO PAINEL (quando há texto no campo de busca) */}
+      {searchQuery.trim().length > 0 && !isTvMode && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border border-sky-500/40 bg-sky-500/10 dark:bg-[#11212D]/95 shrink-0 shadow-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <Search className="h-4 w-4 text-sky-400 shrink-0" />
+            <span className="text-xs font-bold text-foreground truncate">
+              Busca global: <span className="text-sky-400 font-mono">&ldquo;{searchQuery.trim()}&rdquo;</span>
+            </span>
+            <Badge variant="secondary" className="text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30">
+              {globalSearchLoading ? "Buscando..." : `${globalSearchResults.length} encontrada${globalSearchResults.length === 1 ? "" : "s"}`}
+            </Badge>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center bg-muted/70 dark:bg-[#0c1822] p-0.5 rounded-lg border border-border/60 text-[11px] font-semibold">
+              <button
+                type="button"
+                onClick={() => setSearchViewMode("global")}
+                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                  searchViewMode === "global"
+                    ? "bg-sky-600 text-white shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Todos os Setores ({globalSearchResults.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setSearchViewMode("columns")}
+                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                  searchViewMode === "columns"
+                    ? "bg-sky-600 text-white shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Colunas do Painel
+              </button>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setSearchQuery("")}
+              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground gap-1"
+            >
+              <X className="h-3.5 w-3.5" />
+              Limpar
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {searchQuery.trim().length > 0 && searchViewMode === "global" && !isTvMode ? (
+        <div className="flex-1 min-h-0 flex flex-col rounded-2xl glass-bento border border-sky-500/30 overflow-hidden shadow-sm bg-card/70 dark:bg-[#11212D]/85">
+          <div className="flex-1 overflow-auto">
+            {globalSearchLoading ? (
+              <div className="flex items-center justify-center h-48 text-xs text-muted-foreground gap-2">
+                <RefreshCw className="h-4 w-4 animate-spin text-sky-400" />
+                <span>Buscando em todos os setores e O.S. concluídas...</span>
+              </div>
+            ) : globalSearchResults.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-48 text-center px-4 gap-2 text-muted-foreground">
+                <Search className="h-7 w-7 opacity-40" />
+                <p className="text-sm font-semibold text-foreground">
+                  Nenhuma O.S. encontrada para &ldquo;{searchQuery.trim()}&rdquo;
+                </p>
+                <p className="text-xs max-w-md">
+                  A busca verifica número da O.S., cliente, descrição, vendedor, operador, O.S. anterior, processos e O.S. concluídas.
+                </p>
+              </div>
+            ) : (
+              <table className="w-full text-left text-xs select-none">
+                <thead className="sticky top-0 bg-muted/95 dark:bg-[#0c1822]/98 backdrop-blur-xs text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground border-b border-border/50 z-10">
+                  <tr>
+                    <th className="py-2.5 pl-3 pr-2 w-[140px]">O.S.</th>
+                    <th className="py-2.5 px-2 w-[230px]">Localização Atual</th>
+                    <th className="py-2.5 px-2">Cliente / Serviço</th>
+                    <th className="py-2.5 px-2 w-[170px]">Vendedor / Operador</th>
+                    <th className="py-2.5 px-2 w-[135px]">Prazo / Atualiz.</th>
+                    <th className="py-2.5 pl-2 pr-3 text-right w-[135px]">Ação</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/30">
+                  {globalSearchResults.map((order) => {
+                    const loc = getOrderLocationInfo(order);
+                    const rev = getOrderRevision(order);
+                    const effectiveOsAnt = getEffectiveOsAnterior(order);
+                    const procs = sortAndFilterProcessos(order.processos || []);
+                    const isUrg = Boolean(
+                      order.urgente ||
+                        (order.urgente_prova && order.status === "aguardando_prova") ||
+                        order.urgente_impressao ||
+                        order.urgente_acabamento ||
+                        order.urgente_expedicao
+                    );
+                    const isExpired =
+                      Boolean(order.prazo) &&
+                      !order.arquivado &&
+                      order.status !== "aguardando_aprovacao" &&
+                      order.status !== "arquivo_liberado" &&
+                      new Date(order.prazo!).getTime() <= Date.now();
+
+                    return (
+                      <tr
+                        key={order.id}
+                        onClick={() => setInspectOrder(order)}
+                        className="hover:bg-sky-500/10 transition-colors cursor-pointer group"
+                      >
+                        <td className="py-2.5 pl-3 pr-2 align-top">
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="font-mono font-bold text-xs px-1.5 py-0.5 rounded bg-[#253745] text-[#CCD0CF] border border-[#4A5C6A]/60">
+                              {cleanOsTitle(order.titulo)}
+                            </span>
+                            {rev >= 1 && (
+                              <span className="font-mono text-[9.5px] font-bold px-1 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/40 inline-flex items-center gap-0.5">
+                                <RotateCcw className="h-2.5 w-2.5" />
+                                REV{rev}
+                              </span>
+                            )}
+                            {effectiveOsAnt && (
+                              <span className="font-mono text-[9.5px] font-bold px-1 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                REP #{effectiveOsAnt}
+                              </span>
+                            )}
+                            {isUrg && (
+                              <span className="text-[9px] font-black px-1 py-0.5 rounded bg-rose-600 text-white uppercase">
+                                Urgente
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="py-2.5 px-2 align-top">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-bold ${loc.badgeClass}`}
+                          >
+                            {order.arquivado ? (
+                              <Archive className="h-3 w-3 shrink-0" />
+                            ) : (
+                              <MapPin className="h-3 w-3 shrink-0" />
+                            )}
+                            <span className="truncate max-w-[200px]" title={loc.fullLabel}>
+                              {loc.fullLabel}
+                            </span>
+                          </span>
+                        </td>
+
+                        <td className="py-2.5 px-2 align-top min-w-0">
+                          <div className="font-bold text-foreground uppercase truncate max-w-[340px]" title={order.cliente}>
+                            {order.cliente}
+                          </div>
+                          <div className="text-[11px] text-muted-foreground truncate max-w-[340px]" title={order.descricao}>
+                            {order.descricao || "—"}
+                          </div>
+                          {procs.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {procs.slice(0, 6).map((p) => (
+                                <span key={p} className={`text-[8.5px] font-bold px-1 py-0.2 rounded border ${getProcessoCor(p)}`}>
+                                  {p}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="py-2.5 px-2 align-top">
+                          <div className="space-y-0.5 text-[11px]">
+                            <div className="flex items-center gap-1 text-foreground truncate">
+                              <User className="h-3 w-3 text-muted-foreground shrink-0" />
+                              <span className="truncate">{formatVendedorNome(order.vendedor) || "—"}</span>
+                            </div>
+                            {order.operador && (
+                              <div className="flex items-center gap-1 text-amber-400 truncate">
+                                <HardHat className="h-3 w-3 shrink-0" />
+                                <span className="truncate">{order.operador}</span>
+                              </div>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="py-2.5 px-2 align-top font-mono text-[10.5px]">
+                          {order.prazo && (
+                            <div className={isExpired ? "text-rose-400 font-bold" : "text-muted-foreground"}>
+                              Prazo: {formatPcpDate(order.prazo)}
+                            </div>
+                          )}
+                          <div className="text-muted-foreground/75">
+                            Atz: {formatPcpDate(order.updated_at)}
+                          </div>
+                        </td>
+
+                        <td className="py-2.5 pl-2 pr-3 align-top text-right">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={(e) => handleNavigateToGlobalOrder(order, e)}
+                            className="h-7 px-2.5 text-[11px] font-bold rounded-lg border-sky-500/40 text-sky-400 hover:bg-sky-500/20 hover:text-sky-300 gap-1 cursor-pointer"
+                            title={`Abrir no setor: ${loc.sectorLabel}`}
+                          >
+                            <span>Ir p/ Setor</span>
+                            <ArrowRight className="h-3 w-3" />
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      ) : (
+      <>
       {/* SELETOR DE COLUNAS EM TELAS MENORES / MOBILE (< lg) */}
       <div className="flex lg:hidden items-center gap-1 p-1 bg-muted/60 dark:bg-[#11212D]/80 rounded-xl border border-border/70 shrink-0 text-[11px] sm:text-xs font-bold overflow-x-auto scrollbar-none">
         <button
@@ -2124,6 +2414,8 @@ export default function PcpPage() {
           </div>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 
@@ -2149,6 +2441,13 @@ export default function PcpPage() {
       permissions={permissions}
     >
       {mainContent}
+      <OrderDetailDialog
+        order={inspectOrder}
+        open={!!inspectOrder}
+        onOpenChange={(open) => !open && setInspectOrder(null)}
+        onUpdate={handleUpdateInspectOrder}
+        permissions={permissions}
+      />
     </Layout>
   );
 }
