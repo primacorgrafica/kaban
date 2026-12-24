@@ -1,4 +1,4 @@
-import { getOrderRevision, setObservationRevision, cleanObservationRevision, isReturnToPreparation } from "@/lib/orderRevision";
+import { getOrderRevision, setObservationRevision, cleanObservationRevision, isReturnToPreparation, shouldClearDeadlineOnRevision } from "@/lib/orderRevision";
 import { getEffectiveOsAnterior, cleanObservationOsAnterior, setObservationOsAnterior } from "@/lib/orderAnterior";
 import {
   getEffectiveRelatedOrders,
@@ -843,18 +843,19 @@ export function useOrders() {
   }, [orders, sendToCompras]);
 
 
-  const moveOrder = useCallback(async (id: string, newStatus: OrderStatus, newIndex?: number, newRevisao?: number) => {
+  const moveOrder = useCallback(async (id: string, newStatus: OrderStatus, newIndex?: number, newRevisao?: number, newPrazo?: string | null) => {
     const currentOrder = orders.find(o => o.id === id);
     if (!currentOrder) return;
     const oldStatus = currentOrder.status;
     const oldPos = currentOrder.posicao;
     const previousSnapshot = [...orders];
 
+    const previousRev = getOrderRevision(currentOrder);
     let effectiveRevisao = newRevisao;
     if (effectiveRevisao === undefined) {
-      effectiveRevisao = getOrderRevision(currentOrder);
+      effectiveRevisao = previousRev;
     }
-    const isRevChanged = effectiveRevisao !== getOrderRevision(currentOrder);
+    const isRevChanged = effectiveRevisao !== previousRev;
     let effectiveObservacao = currentOrder.observacao;
     if (effectiveRevisao === 0) {
       // Quando revisao for 0 (original / sem revisão), limpa qualquer tag residual [REV...] da observação
@@ -862,6 +863,16 @@ export function useOrders() {
     } else if (isRevChanged) {
       effectiveObservacao = setObservationRevision(currentOrder.observacao, effectiveRevisao);
     }
+
+    const turningIntoRev = shouldClearDeadlineOnRevision(oldStatus, newStatus, previousRev, effectiveRevisao);
+    const effectivePrazo = newPrazo !== undefined ? newPrazo : (turningIntoRev ? null : currentOrder.prazo);
+    const isPrazoChanged = effectivePrazo !== currentOrder.prazo;
+
+    const leavingProva = oldStatus === "aguardando_prova" && newStatus !== "aguardando_prova" && Boolean(currentOrder.urgente_prova);
+    const clearUrgenteProva = (leavingProva || turningIntoRev) && Boolean(currentOrder.urgente_prova);
+    const hasOtherUrgency = Boolean(
+      currentOrder.urgente_impressao || currentOrder.urgente_acabamento || currentOrder.urgente_expedicao
+    );
 
     const destOrders = orders
       .filter(o => o.status === newStatus && !o.arquivado && o.id !== id)
@@ -878,7 +889,9 @@ export function useOrders() {
       status: newStatus,
       posicao: idx,
       revisao: effectiveRevisao,
-      observacao: effectiveObservacao
+      observacao: effectiveObservacao,
+      prazo: effectivePrazo,
+      ...(clearUrgenteProva ? { urgente_prova: false, urgente: hasOtherUrgency } : {}),
     });
 
     const orderIds = destOrders.map(o => o.id);
@@ -893,6 +906,8 @@ export function useOrders() {
             posicao: idx,
             revisao: effectiveRevisao,
             observacao: effectiveObservacao,
+            prazo: effectivePrazo,
+            ...(clearUrgenteProva ? { urgente_prova: false, urgente: hasOtherUrgency } : {}),
           };
         }
         const foundIdx = destOrders.findIndex(d => d.id === o.id);
@@ -911,19 +926,18 @@ export function useOrders() {
 
     // No Kanban de Pré-Impressão, garante que a O.S. movida tenha seu setor/setor_status desvinculados
     // e seu updated_at atualizado, evitando que fique presa em estados legados.
-    // Se saiu de "aguardando_prova" (Produzindo Prova), limpa urgente_prova automaticamente.
-    const leavingProva = oldStatus === "aguardando_prova" && newStatus !== "aguardando_prova" && Boolean(currentOrder.urgente_prova);
-    const hasOtherUrgency = Boolean(
-      currentOrder.urgente_impressao || currentOrder.urgente_acabamento || currentOrder.urgente_expedicao
-    );
+    // Se saiu de "aguardando_prova" (Produzindo Prova) ou virou REV, limpa urgente_prova automaticamente.
     const movePayload: Record<string, any> = {
       setor: null,
       setor_status: null,
       updated_at: new Date().toISOString(),
     };
-    if (leavingProva) {
+    if (clearUrgenteProva) {
       movePayload.urgente_prova = false;
       movePayload.urgente = hasOtherUrgency;
+    }
+    if (isPrazoChanged) {
+      movePayload.prazo = effectivePrazo;
     }
 
     void supabase
@@ -932,7 +946,11 @@ export function useOrders() {
       .eq("id", id);
     const hasResidualRevTag = effectiveRevisao === 0 && Boolean(currentOrder.observacao && /\[REV/i.test(currentOrder.observacao));
     if (isRevChanged || hasResidualRevTag) {
-      void updateOrder(id, { revisao: effectiveRevisao, observacao: effectiveObservacao });
+      void updateOrder(id, {
+        revisao: effectiveRevisao,
+        observacao: effectiveObservacao,
+        ...(isPrazoChanged ? { prazo: effectivePrazo } : {}),
+      });
     }
 
     if (rpcErr) {
@@ -941,7 +959,17 @@ export function useOrders() {
       for (let i = 0; i < destOrders.length; i++) {
         if (destOrders[i].id === id) {
           updates.push(
-            supabase.from("orders").update({ status: newStatus as string, setor: null, setor_status: null, posicao: i, atualizado_por: user?.id || null }).eq("id", id)
+            supabase
+              .from("orders")
+              .update({
+                status: newStatus as string,
+                setor: null,
+                setor_status: null,
+                posicao: i,
+                atualizado_por: user?.id || null,
+                ...(isPrazoChanged ? { prazo: effectivePrazo } : {}),
+              })
+              .eq("id", id)
           );
         } else {
           updates.push(
@@ -970,7 +998,7 @@ export function useOrders() {
         action: {
           label: "Desfazer",
           onClick: () => {
-            moveOrder(id, oldStatus, oldPos, currentOrder.revisao ?? 0);
+            moveOrder(id, oldStatus, oldPos, currentOrder.revisao ?? 0, currentOrder.prazo);
           },
         },
       });

@@ -1,4 +1,4 @@
-import { getOrderRevision, cleanObservationRevision } from "@/lib/orderRevision";
+import { getOrderRevision, cleanObservationRevision, toLocalDatetimeInputValue } from "@/lib/orderRevision";
 import { getEffectiveOsAnterior } from "@/lib/orderAnterior";
 import { fetchVendedores, formatVendedorNome } from "@/lib/vendedores";
 import { useState, useEffect, useMemo, memo } from "react";
@@ -344,6 +344,40 @@ function OrderCardImpl({ order, orderIndex, totalOrders, onUpdate, onMove, onArc
     onUpdate(order.id, { observacao: motivoTexto });
     setMotivoDialogOpen(false);
     toast.success("Motivo da parada atualizado!");
+  };
+
+  const [prazoDialogOpen, setPrazoDialogOpen] = useState(false);
+  const [prazoInput, setPrazoInput] = useState("");
+
+  const openPrazoDialog = (e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (!permissions.canEditCard) return;
+    const hasFuturePrazo = order.prazo && new Date(order.prazo).getTime() > Date.now();
+    setPrazoInput(hasFuturePrazo ? toLocalDatetimeInputValue(new Date(order.prazo!)) : "");
+    setPrazoDialogOpen(true);
+  };
+
+  const handleSavePrazo = (e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (!prazoInput) {
+      toast.error("Informe uma data e hora para o novo prazo (ou clique em Remover Prazo).");
+      return;
+    }
+    const parsed = new Date(prazoInput);
+    if (isNaN(parsed.getTime())) {
+      toast.error("Data/hora inválida para o prazo.");
+      return;
+    }
+    onUpdate(order.id, { prazo: parsed.toISOString() });
+    setPrazoDialogOpen(false);
+    toast.success("Novo prazo definido!");
+  };
+
+  const handleClearPrazo = (e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    onUpdate(order.id, { prazo: null });
+    setPrazoDialogOpen(false);
+    toast.success("Prazo removido!");
   };
 
   useEffect(() => {
@@ -923,7 +957,13 @@ function OrderCardImpl({ order, orderIndex, totalOrders, onUpdate, onMove, onArc
 
           {/* Linha 6: Demais coisas que já tem (Prazo, Atualizado por) */}
           {order.prazo && (
-            <div className="flex items-center justify-between gap-1 pt-1 mt-1 border-t border-border/40 text-[9.5px] font-semibold">
+            <div
+              onClick={permissions.canEditCard ? openPrazoDialog : undefined}
+              title={permissions.canEditCard ? "Clique para marcar um novo prazo ou remover o prazo atual" : undefined}
+              className={`flex items-center justify-between gap-1 pt-1 mt-1 border-t border-border/40 text-[9.5px] font-semibold ${
+                permissions.canEditCard ? "cursor-pointer hover:bg-muted/40 rounded px-1 -mx-1 py-0.5 transition-colors" : ""
+              }`}
+            >
               <span className={`flex items-center gap-1 ${
                 !suppressDeadlineAlert && isExpired
                   ? "text-rose-600 dark:text-rose-400 font-bold"
@@ -933,6 +973,7 @@ function OrderCardImpl({ order, orderIndex, totalOrders, onUpdate, onMove, onArc
               }`}>
                 <Clock className="h-2.5 w-2.5 shrink-0" />
                 Prazo: {format(new Date(order.prazo), "dd/MM HH:mm", { locale: ptBR })}
+                {permissions.canEditCard && <Edit2 className="h-2 w-2 opacity-60 ml-0.5" />}
               </span>
               {remainingText && !suppressDeadlineAlert && (
                 <span className={`px-1 py-0.2 rounded text-[8.5px] font-bold uppercase tracking-wider font-mono-tech shrink-0 ${
@@ -1102,9 +1143,15 @@ function OrderCardImpl({ order, orderIndex, totalOrders, onUpdate, onMove, onArc
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              {order.prazo && (
-                <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-muted/80 border border-border text-xs font-mono-tech text-foreground">
+            <div className="flex items-center gap-2">
+              {order.prazo ? (
+                <div
+                  onClick={permissions.canEditCard ? openPrazoDialog : undefined}
+                  title={permissions.canEditCard ? "Clique para definir um novo prazo ou remover" : undefined}
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-xl bg-muted/80 border border-border text-xs font-mono-tech text-foreground ${
+                    permissions.canEditCard ? "cursor-pointer hover:bg-muted transition-colors" : ""
+                  }`}
+                >
                   <Clock className="h-3.5 w-3.5 text-[#9BA8AB]" />
                   <span className={isExpired ? "text-rose-400 font-bold" : isNearDeadline ? "text-amber-400 font-bold" : ""}>
                     {format(new Date(order.prazo), "dd/MM/yyyy HH:mm", { locale: ptBR })}
@@ -1120,8 +1167,19 @@ function OrderCardImpl({ order, orderIndex, totalOrders, onUpdate, onMove, onArc
                       {remainingText}
                     </span>
                   )}
+                  {permissions.canEditCard && <Edit2 className="h-3 w-3 text-muted-foreground ml-0.5" />}
                 </div>
-              )}
+              ) : permissions.canEditCard ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={openPrazoDialog}
+                  className="h-7 px-2.5 text-[11px] font-semibold rounded-xl gap-1"
+                >
+                  <Clock className="h-3 w-3" /> Definir Prazo
+                </Button>
+              ) : null}
             </div>
           </div>
 
@@ -1704,6 +1762,116 @@ function OrderCardImpl({ order, orderIndex, totalOrders, onUpdate, onMove, onArc
             >
               Salvar Motivo
             </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog Rápido para Definir / Atualizar Novo Prazo */}
+      <Dialog open={prazoDialogOpen} onOpenChange={setPrazoDialogOpen}>
+        <DialogContent
+          className="max-w-md border border-sky-500/40 bg-card p-5 rounded-2xl shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-bold text-foreground">
+              <Clock className="h-5 w-5 text-sky-500" />
+              <span>Novo Prazo — O.S {cleanOsNumber(order.titulo) || order.titulo?.replace(/^#+/, "")}</span>
+              {currentRevision >= 1 && (
+                <Badge className="bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500/40 text-[10px] font-bold font-mono-tech">
+                  REV{currentRevision}
+                </Badge>
+              )}
+            </DialogTitle>
+            <p className="text-xs text-muted-foreground mt-1">
+              Cliente: <span className="font-semibold text-foreground uppercase">{order.cliente}</span>
+            </p>
+          </DialogHeader>
+
+          <div className="space-y-3 mt-3">
+            {order.prazo && (
+              <div className="p-2.5 rounded-xl border border-border bg-muted/40 text-xs flex items-center justify-between">
+                <span className="text-muted-foreground">Prazo atual:</span>
+                <span className={`font-mono-tech font-bold ${isExpired ? "text-rose-500" : "text-foreground"}`}>
+                  {format(new Date(order.prazo), "dd/MM/yyyy HH:mm", { locale: ptBR })}
+                  {isExpired ? " (ATRASADO)" : ""}
+                </span>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-foreground">
+                Definir novo prazo para contagem
+              </Label>
+              <Input
+                type="datetime-local"
+                value={prazoInput}
+                onChange={(e) => setPrazoInput(e.target.value)}
+                className="h-9 text-xs bg-background border-sky-500/40 font-mono-tech"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="text-[10px] text-muted-foreground font-medium block">Atalhos rápidos a partir de agora:</span>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: "+1h", hours: 1 },
+                  { label: "+2h", hours: 2 },
+                  { label: "+4h", hours: 4 },
+                  { label: "+6h", hours: 6 },
+                  { label: "+24h", hours: 24 },
+                ].map((preset) => (
+                  <Button
+                    key={preset.label}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const d = new Date();
+                      d.setHours(d.getHours() + preset.hours);
+                      setPrazoInput(toLocalDatetimeInputValue(d));
+                    }}
+                    className="text-[11px] h-7 px-2.5 rounded-lg border-sky-500/40 text-sky-700 dark:text-sky-300 hover:bg-sky-500/15 font-mono-tech font-bold cursor-pointer"
+                  >
+                    {preset.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 mt-4 pt-3 border-t border-border">
+            {order.prazo ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleClearPrazo}
+                className="text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 text-xs font-semibold cursor-pointer"
+              >
+                Remover Prazo
+              </Button>
+            ) : (
+              <div />
+            )}
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setPrazoDialogOpen(false)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleSavePrazo}
+                disabled={!prazoInput}
+                className="bg-sky-600 hover:bg-sky-500 text-white font-bold cursor-pointer"
+              >
+                Salvar Novo Prazo
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>

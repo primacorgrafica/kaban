@@ -76,17 +76,11 @@ import {
   getEffectiveRelatedOrders,
 } from "@/lib/orderRelationsService";
 import { cleanObservationProductionPriority } from "@/lib/productionPriority";
-import { getOrderRevision, cleanObservationRevision } from "@/lib/orderRevision";
+import { getOrderRevision, cleanObservationRevision, toLocalDatetimeInputValue } from "@/lib/orderRevision";
 import { useAuth } from "@/hooks/useAuth";
 
 function toLocalDatetimeString(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const y = date.getFullYear();
-  const m = pad(date.getMonth() + 1);
-  const d = pad(date.getDate());
-  const hh = pad(date.getHours());
-  const mm = pad(date.getMinutes());
-  return `${y}-${m}-${d}T${hh}:${mm}`;
+  return toLocalDatetimeInputValue(date);
 }
 
 
@@ -1452,16 +1446,19 @@ export function CreateOrderDialog({
                   </button>
                 </div>
 
-                {/* CAMPO DE PRAZO PARA PROVA URGENTE */}
-                {form.urgente_prova && (
+                {/* CAMPO DE PRAZO PARA PROVA URGENTE OU PRAZO DEFINIDO */}
+                {(form.urgente_prova || Boolean(form.prazo)) && (
                   <div className="p-3 rounded-xl border border-rose-500/40 bg-rose-500/10 dark:bg-rose-950/20 space-y-2 animate-in fade-in-50 duration-200">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-rose-600 dark:text-rose-300 uppercase tracking-wider">
                         <Clock className="h-3.5 w-3.5 text-rose-500 animate-pulse" />
-                        <span>Prazo da Prova Urgente <span className="text-rose-500">*</span></span>
+                        <span>
+                          {form.urgente_prova ? "Prazo da Prova Urgente" : "Prazo da O.S."}
+                          {form.urgente_prova && <span className="text-rose-500"> *</span>}
+                        </span>
                       </div>
                       <span className="text-[10px] text-muted-foreground font-medium">
-                        Contagem regressiva no card inicia ao criar a O.S.
+                        Contagem regressiva no card inicia ao salvar a O.S.
                       </span>
                     </div>
 
@@ -1493,6 +1490,15 @@ export function CreateOrderDialog({
                             {preset.label}
                           </button>
                         ))}
+                        {Boolean(form.prazo) && !form.urgente_prova && (
+                          <button
+                            type="button"
+                            onClick={() => setForm((f) => ({ ...f, prazo: "" }))}
+                            className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-card border border-border text-muted-foreground hover:text-rose-500 transition-all shadow-2xs"
+                          >
+                            Limpar
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>

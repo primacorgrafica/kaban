@@ -53,3 +53,45 @@ export function isReturnToPreparation(fromStatus: OrderStatus, toStatus: OrderSt
     fromStatus !== "fila_de_entrada"
   );
 }
+
+/**
+ * Determina se o prazo anterior deve ser limpo ao transformar a O.S. em uma nova revisão (REV).
+ */
+export function shouldClearDeadlineOnRevision(
+  fromStatus: OrderStatus,
+  toStatus: OrderStatus,
+  previousRev: number,
+  nextRev: number
+): boolean {
+  return nextRev >= 1 && nextRev > previousRev && isReturnToPreparation(fromStatus, toStatus);
+}
+
+/**
+ * Determina se a movimentação para "Produzindo Prova" envolve uma O.S. em revisão (REV >= 1),
+ * exigindo a definição de um novo prazo (ou confirmação de sem prazo) para reiniciar a contagem.
+ */
+export function requiresNewDeadlineForProof(
+  order: { revisao?: number | null; observacao?: string | null } | null | undefined,
+  fromStatus: OrderStatus,
+  toStatus: OrderStatus
+): boolean {
+  if (!order) return false;
+  return (
+    toStatus === "aguardando_prova" &&
+    fromStatus !== "aguardando_prova" &&
+    getOrderRevision(order) >= 1
+  );
+}
+
+/**
+ * Formata uma Date para string aceita por inputs `datetime-local` no fuso local (YYYY-MM-DDTHH:mm).
+ */
+export function toLocalDatetimeInputValue(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const y = date.getFullYear();
+  const m = pad(date.getMonth() + 1);
+  const d = pad(date.getDate());
+  const hh = pad(date.getHours());
+  const mm = pad(date.getMinutes());
+  return `${y}-${m}-${d}T${hh}:${mm}`;
+}

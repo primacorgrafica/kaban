@@ -1,4 +1,10 @@
-import { getOrderRevision, isReturnToPreparation, setObservationRevision } from "@/lib/orderRevision";
+import {
+  getOrderRevision,
+  isReturnToPreparation,
+  setObservationRevision,
+  requiresNewDeadlineForProof,
+  toLocalDatetimeInputValue,
+} from "@/lib/orderRevision";
 import { Order, OrderStatus, STATUS_ORDER, STATUS_CONFIG } from "@/types/order";
 import { Department } from "@/types/production";
 import { KanbanColumn } from "./KanbanColumn";
@@ -6,6 +12,8 @@ import { DragDropContext, DropResult } from "@hello-pangea/dnd";
 import { useRef, useCallback, useState, useEffect } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { performDndAutoScroll } from "@/lib/dndAutoScroll";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,9 +25,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Truck, AlertTriangle, RotateCcw, ShieldAlert, Check } from "lucide-react";
+import { Truck, AlertTriangle, RotateCcw, ShieldAlert, Check, Clock } from "lucide-react";
 import {
   isSpecialSupplySent,
   isSpecialSupplyActive,
@@ -45,7 +54,7 @@ interface Permissions {
 interface KanbanBoardProps {
   orders: Order[];
   onUpdate: (id: string, data: Partial<Order>) => void;
-  onMove: (id: string, status: OrderStatus, newIndex?: number, newRevisao?: number) => void;
+  onMove: (id: string, status: OrderStatus, newIndex?: number, newRevisao?: number, newPrazo?: string | null) => void;
   onArchive: (id: string) => void;
   onDelete: (id: string) => void;
   onDuplicate?: (order: Order) => void;
@@ -192,6 +201,8 @@ export function KanbanBoard({ orders, onUpdate, onMove, onArchive, onDelete, onD
   const [applyRevision, setApplyRevision] = useState(true);
   const [agreedSaidaSupplies, setAgreedSaidaSupplies] = useState(false);
   const [markedSuppliesSent, setMarkedSuppliesSent] = useState<Record<string, boolean>>({});
+  const [revNewPrazo, setRevNewPrazo] = useState("");
+  const [revNoDeadline, setRevNoDeadline] = useState(false);
 
   const handleToggleMarkSupply = (supplyId: string, checked: boolean) => {
     setMarkedSuppliesSent((prev) => ({ ...prev, [supplyId]: checked }));
@@ -223,6 +234,13 @@ export function KanbanBoard({ orders, onUpdate, onMove, onArchive, onDelete, onD
     setApplyRevision(true);
     setAgreedSaidaSupplies(false);
     setMarkedSuppliesSent({});
+    if (requiresNewDeadlineForProof(order, sourceStatus, newStatus)) {
+      const hasFuturePrazo = order?.prazo && new Date(order.prazo).getTime() > Date.now();
+      setRevNewPrazo(hasFuturePrazo ? toLocalDatetimeInputValue(new Date(order!.prazo!)) : "");
+    } else {
+      setRevNewPrazo("");
+    }
+    setRevNoDeadline(false);
 
     setPendingMove({
       id: result.draggableId,
@@ -279,7 +297,12 @@ export function KanbanBoard({ orders, onUpdate, onMove, onArchive, onDelete, onD
         const preservedObs = setObservationRevision(motivoParada.trim() || null, currentRev);
         onUpdate(pendingMove.id, { observacao: preservedObs || null });
       }
-      onMove(pendingMove.id, pendingMove.toStatus, pendingMove.newIndex, targetRev);
+      const isRevToProof = requiresNewDeadlineForProof(currentOrder, pendingMove.fromStatus, pendingMove.toStatus);
+      const targetPrazo = isRevToProof
+        ? (revNoDeadline ? null : (revNewPrazo ? new Date(revNewPrazo).toISOString() : null))
+        : undefined;
+
+      onMove(pendingMove.id, pendingMove.toStatus, pendingMove.newIndex, targetRev, targetPrazo);
       if (sendToExpedicao && pendingMove.toStatus === "aguardando_prova" && onSendToExpedicao) {
         onSendToExpedicao(pendingMove.id);
       }
@@ -288,6 +311,8 @@ export function KanbanBoard({ orders, onUpdate, onMove, onArchive, onDelete, onD
       setApplyRevision(true);
       setAgreedSaidaSupplies(false);
       setMarkedSuppliesSent({});
+      setRevNewPrazo("");
+      setRevNoDeadline(false);
       setPendingMove(null);
     }
   };
@@ -298,6 +323,8 @@ export function KanbanBoard({ orders, onUpdate, onMove, onArchive, onDelete, onD
     setApplyRevision(true);
     setAgreedSaidaSupplies(false);
     setMarkedSuppliesSent({});
+    setRevNewPrazo("");
+    setRevNoDeadline(false);
     setPendingMove(null);
   };
 
@@ -450,6 +477,115 @@ export function KanbanBoard({ orders, onUpdate, onMove, onArchive, onDelete, onD
                             <Label htmlFor="apply-rev" className="text-xs cursor-pointer font-medium">
                               Atualizar revisão para <strong>REV{nextRev}</strong>
                             </Label>
+                          </div>
+                          {applyRevision && currentOrder?.prazo && (
+                            <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium pt-0.5">
+                              O prazo anterior ({format(new Date(currentOrder.prazo), "dd/MM HH:mm", { locale: ptBR })}) será zerado para marcar um novo prazo ao voltar para Produzindo Prova.
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })()}
+
+                    {(() => {
+                      const currentOrder = orders.find((o) => o.id === pendingMove.id);
+                      if (!requiresNewDeadlineForProof(currentOrder, pendingMove.fromStatus, pendingMove.toStatus)) {
+                        return null;
+                      }
+                      const currentRev = getOrderRevision(currentOrder);
+                      const hasOldPrazo = Boolean(currentOrder?.prazo);
+                      const oldPrazoExpired = hasOldPrazo && new Date(currentOrder!.prazo!).getTime() <= Date.now();
+                      const isPrazoInputFuture =
+                        Boolean(revNewPrazo) &&
+                        !isNaN(new Date(revNewPrazo).getTime()) &&
+                        new Date(revNewPrazo).getTime() > Date.now();
+
+                      return (
+                        <div className="mt-4 p-3.5 rounded-xl border border-sky-500/40 bg-sky-500/10 space-y-2.5 text-left">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <Clock className="h-4 w-4 text-sky-500 shrink-0" />
+                              <Label className="text-xs font-bold text-sky-800 dark:text-sky-300 uppercase tracking-wide">
+                                Novo Prazo — REV{currentRev} (Produzindo Prova)
+                              </Label>
+                            </div>
+                          </div>
+
+                          <p className="text-xs text-foreground font-medium leading-relaxed">
+                            {hasOldPrazo ? (
+                              <>
+                                Prazo anterior{" "}
+                                <strong className={oldPrazoExpired ? "text-rose-500" : "text-foreground"}>
+                                  ({format(new Date(currentOrder!.prazo!), "dd/MM HH:mm", { locale: ptBR })}
+                                  {oldPrazoExpired ? " — ATRASADO" : ""})
+                                </strong>{" "}
+                                será substituído. Defina um novo prazo para reiniciar a contagem:
+                              </>
+                            ) : (
+                              <>
+                                Esta O.S. é <strong>REV{currentRev}</strong> e está retornando para{" "}
+                                <strong>Produzindo Prova</strong>. Marque um novo prazo para iniciar a contagem:
+                              </>
+                            )}
+                          </p>
+
+                          <div className="space-y-2">
+                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                              <Input
+                                type="datetime-local"
+                                value={revNewPrazo}
+                                disabled={revNoDeadline}
+                                onChange={(e) => {
+                                  setRevNewPrazo(e.target.value);
+                                  if (e.target.value) setRevNoDeadline(false);
+                                }}
+                                className="h-9 text-xs bg-background border-sky-500/40 font-mono-tech flex-1 text-foreground"
+                              />
+                              <div className="flex items-center gap-1 shrink-0 overflow-x-auto pb-0.5">
+                                {[
+                                  { label: "+1h", hours: 1 },
+                                  { label: "+2h", hours: 2 },
+                                  { label: "+4h", hours: 4 },
+                                  { label: "+6h", hours: 6 },
+                                  { label: "+24h", hours: 24 },
+                                ].map((preset) => (
+                                  <button
+                                    key={preset.label}
+                                    type="button"
+                                    onClick={() => {
+                                      const d = new Date();
+                                      d.setHours(d.getHours() + preset.hours);
+                                      setRevNoDeadline(false);
+                                      setRevNewPrazo(toLocalDatetimeInputValue(d));
+                                    }}
+                                    className="px-2 py-1 text-[11px] font-bold rounded-lg bg-card border border-sky-500/40 text-sky-700 dark:text-sky-300 hover:bg-sky-500/20 transition-all font-mono-tech cursor-pointer"
+                                  >
+                                    {preset.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            {!revNoDeadline && !isPrazoInputFuture && (
+                              <p className="text-[11px] text-rose-500 font-semibold">
+                                Selecione uma data/hora futura (ou um atalho acima) para iniciar a nova contagem.
+                              </p>
+                            )}
+
+                            <div className="flex items-center gap-2 pt-1 border-t border-sky-500/20">
+                              <Checkbox
+                                id="rev-no-deadline"
+                                checked={revNoDeadline}
+                                onCheckedChange={(v) => {
+                                  const checked = !!v;
+                                  setRevNoDeadline(checked);
+                                  if (checked) setRevNewPrazo("");
+                                }}
+                              />
+                              <Label htmlFor="rev-no-deadline" className="text-xs cursor-pointer font-medium text-muted-foreground">
+                                Sem prazo específico (limpar prazo anterior e não contar atraso)
+                              </Label>
+                            </div>
                           </div>
                         </div>
                       );
@@ -610,7 +746,16 @@ export function KanbanBoard({ orders, onUpdate, onMove, onArchive, onDelete, onD
 
               // Só bloqueia se houver suprimento ativo pendente E o usuário ainda não concordou
               const requiresAgreement = isTargetSaida && activeSupplies.length > 0 && !allSatisfied;
-              const isDisabled = requiresAgreement && !agreedSaidaSupplies;
+              const isRevToProof = pendingMove
+                ? requiresNewDeadlineForProof(currentOrder, pendingMove.fromStatus, pendingMove.toStatus)
+                : false;
+              const isValidRevPrazo =
+                !isRevToProof ||
+                revNoDeadline ||
+                (Boolean(revNewPrazo) &&
+                  !isNaN(new Date(revNewPrazo).getTime()) &&
+                  new Date(revNewPrazo).getTime() > Date.now());
+              const isDisabled = (requiresAgreement && !agreedSaidaSupplies) || !isValidRevPrazo;
 
               return (
                 <AlertDialogAction

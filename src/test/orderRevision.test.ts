@@ -1,5 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { getOrderRevision, setObservationRevision, cleanObservationRevision, isReturnToPreparation } from "@/lib/orderRevision";
+import {
+  getOrderRevision,
+  setObservationRevision,
+  cleanObservationRevision,
+  isReturnToPreparation,
+  shouldClearDeadlineOnRevision,
+  requiresNewDeadlineForProof,
+  toLocalDatetimeInputValue,
+} from "@/lib/orderRevision";
 
 describe("orderRevision logic", () => {
   it("should extract revision from explicit revisao field", () => {
@@ -99,5 +107,31 @@ describe("orderRevision logic", () => {
 
     const orderReset = { ...orderWithRev, observacao: cleanObs, revisao: effectiveRevisao };
     expect(getOrderRevision(orderReset)).toBe(0);
+  });
+
+  it("should clear previous deadline only when order becomes a new REV on return to preparation", () => {
+    expect(shouldClearDeadlineOnRevision("aguardando_aprovacao", "preparando_arquivo", 0, 1)).toBe(true);
+    expect(shouldClearDeadlineOnRevision("aguardando_prova", "preparando_arquivo", 1, 2)).toBe(true);
+    // Unchecked applyRevision (rev stays the same) -> should NOT clear
+    expect(shouldClearDeadlineOnRevision("aguardando_aprovacao", "preparando_arquivo", 0, 0)).toBe(false);
+    expect(shouldClearDeadlineOnRevision("aguardando_aprovacao", "preparando_arquivo", 1, 1)).toBe(false);
+    // Moving forward from entrada -> NOT a return
+    expect(shouldClearDeadlineOnRevision("fila_de_entrada", "preparando_arquivo", 0, 1)).toBe(false);
+  });
+
+  it("should require a new deadline when a REV order moves to aguardando_prova", () => {
+    expect(requiresNewDeadlineForProof({ revisao: 1, observacao: "[REV1]" }, "preparando_arquivo", "aguardando_prova")).toBe(true);
+    expect(requiresNewDeadlineForProof({ revisao: 2, observacao: "[REV2]" }, "aguardando_aprovacao", "aguardando_prova")).toBe(true);
+    // Original order (rev 0) should NOT trigger new REV deadline prompt
+    expect(requiresNewDeadlineForProof({ revisao: 0, observacao: null }, "preparando_arquivo", "aguardando_prova")).toBe(false);
+    // Reordering inside aguardando_prova should NOT trigger prompt
+    expect(requiresNewDeadlineForProof({ revisao: 1, observacao: "[REV1]" }, "aguardando_prova", "aguardando_prova")).toBe(false);
+    // Moving to another column should NOT trigger proof deadline prompt
+    expect(requiresNewDeadlineForProof({ revisao: 1, observacao: "[REV1]" }, "preparando_arquivo", "aguardando_aprovacao")).toBe(false);
+  });
+
+  it("should format local datetime input value properly", () => {
+    const dt = new Date(2026, 11, 24, 8, 5, 0);
+    expect(toLocalDatetimeInputValue(dt)).toBe("2026-12-24T08:05");
   });
 });
