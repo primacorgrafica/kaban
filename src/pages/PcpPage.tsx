@@ -33,6 +33,7 @@ import { getPosicaoFromCache } from "@/lib/csvPosicaoImporter";
 import { syncExpedicaoCsvFromSharePoint } from "@/lib/expedicaoCsvSync";
 import { cleanOsNumber, getEffectiveRelatedOrders } from "@/lib/orderRelationsService";
 import { isProofDeliveryOrder, getProvaStage, PROVA_STAGE_CONFIG, type ProvaStage } from "@/lib/provasService";
+import { isManualDeliveryDemand } from "@/lib/deliveryService";
 
 interface LiberadaEntry {
   order_id: string;
@@ -502,12 +503,13 @@ export default function PcpPage() {
 
     const { data: ordersData } = await supabase
       .from("orders")
-      .select("id, titulo, cliente, descricao, vendedor, status, setor, setor_status, urgente, urgente_impressao, urgente_acabamento, urgente_expedicao, tipo_trabalho, os_anterior, observacao")
+      .select("id, titulo, cliente, descricao, vendedor, status, setor, setor_status, urgente, urgente_impressao, urgente_acabamento, urgente_expedicao, tipo_trabalho, tipo_entrega, os_anterior, observacao")
       .in("id", Array.from(ids));
 
     const map = new Map<string, { titulo: string; cliente: string; descricao: string; vendedor: string | null; urgente?: boolean; os_anterior?: string | null; related_orders_count?: number }>();
     const stateMap = new Map<string, any>();
     (ordersData || []).forEach((o: any) => {
+      if (isManualDeliveryDemand(o)) return;
       const isUrg = !!(o.urgente || o.urgente_impressao || o.urgente_acabamento || o.urgente_expedicao);
       map.set(o.id, {
         titulo: o.titulo,
@@ -597,14 +599,18 @@ export default function PcpPage() {
     since.setHours(0, 0, 0, 0);
     const { data } = await supabase
       .from("orders")
-      .select("id, titulo, cliente, descricao, vendedor, created_at, om_numero, oc_numero, nc_numero, setor, parent_order_id, urgente, urgente_impressao, urgente_acabamento, urgente_expedicao, tipo_trabalho, os_anterior, observacao")
+      .select("id, titulo, cliente, descricao, vendedor, created_at, om_numero, oc_numero, nc_numero, setor, parent_order_id, urgente, urgente_impressao, urgente_acabamento, urgente_expedicao, tipo_trabalho, tipo_entrega, os_anterior, observacao")
       .is("parent_order_id", null)
       .gte("created_at", since.toISOString())
       .order("created_at", { ascending: false });
 
     if (!data) { setEmitidas([]); return; }
     const filtered = (data as any[]).filter(o =>
-      !o.om_numero && !o.oc_numero && !o.nc_numero && !o.parent_order_id
+      !o.om_numero &&
+      !o.oc_numero &&
+      !o.nc_numero &&
+      !o.parent_order_id &&
+      !isManualDeliveryDemand(o)
     );
     const mapped: EmitidaEntry[] = filtered.map((o: any) => ({
       order_id: o.id,

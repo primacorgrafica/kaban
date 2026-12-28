@@ -21,6 +21,24 @@ export interface DeliveryRpcResponse {
 }
 
 /**
+ * Identifica demandas manuais de logística (coleta/entrega) criadas diretamente
+ * na Gestão de Entregas, que vão direto para Expedição e não passam pela Pré-Impressão.
+ */
+export function isManualDeliveryDemand(order: {
+  tipo_entrega?: string[] | null;
+  tipo_trabalho?: string | null;
+}): boolean {
+  const tipos = Array.isArray(order.tipo_entrega)
+    ? order.tipo_entrega.map((t) => String(t).toLowerCase().trim())
+    : [];
+  if (tipos.includes("demanda_manual") || tipos.includes("coleta")) {
+    return true;
+  }
+  const trabalho = (order.tipo_trabalho || "").toLowerCase().trim();
+  return trabalho === "coleta / buscar" || trabalho === "entrega direta";
+}
+
+/**
  * Busca lista de entregadores cadastrados (para gestores e coordenadores)
  */
 export async function getEntregadoresList(): Promise<{ data: Entregador[]; error: string | null }> {

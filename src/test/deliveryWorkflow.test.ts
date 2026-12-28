@@ -6,6 +6,7 @@ import {
   uploadDeliveryProofFile,
   recordGpsCheckpoint,
   deleteEntregador,
+  isManualDeliveryDemand,
 } from "@/lib/deliveryService";
 import { DELIVERY_STATUS_CONFIG } from "@/types/delivery";
 import { supabase } from "@/integrations/supabase/client";
@@ -412,6 +413,35 @@ describe("Delivery Module — Client Service Workflow Tests", () => {
       expect(updatedList).toHaveLength(2);
       expect(updatedList.find((item) => item.id === idToDelete)).toBeUndefined();
       expect(updatedList.map((item) => item.id)).toEqual(["demanda-1", "demanda-3"]);
+    });
+
+    it("deve identificar corretamente demandas manuais para ocultá-las de OS EMITIDAS e OS LIBERADAS", () => {
+      expect(
+        isManualDeliveryDemand({ tipo_entrega: ["coleta", "demanda_manual"], tipo_trabalho: "Coleta / Buscar" })
+      ).toBe(true);
+      expect(
+        isManualDeliveryDemand({ tipo_entrega: ["entrega", "demanda_manual"], tipo_trabalho: "Entrega Direta" })
+      ).toBe(true);
+      expect(
+        isManualDeliveryDemand({ tipo_entrega: ["coleta"], tipo_trabalho: null })
+      ).toBe(true);
+      expect(
+        isManualDeliveryDemand({ tipo_entrega: null, tipo_trabalho: "Coleta / Buscar" })
+      ).toBe(true);
+      expect(
+        isManualDeliveryDemand({ tipo_entrega: null, tipo_trabalho: "Entrega Direta" })
+      ).toBe(true);
+
+      // O.S. normais de pré-impressão / produção não devem ser filtradas
+      expect(
+        isManualDeliveryDemand({ tipo_entrega: [], tipo_trabalho: "Novo" })
+      ).toBe(false);
+      expect(
+        isManualDeliveryDemand({ tipo_entrega: ["MOTO"], tipo_trabalho: "Impresso" })
+      ).toBe(false);
+      expect(
+        isManualDeliveryDemand({ tipo_entrega: ["CARRO", "RETIRA"], tipo_trabalho: null })
+      ).toBe(false);
     });
   });
 });
