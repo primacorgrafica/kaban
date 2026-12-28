@@ -55,4 +55,43 @@ describe("PAINEL - Contadores de Fluxo na Barra Superior", () => {
     expect(counts.producao).toBe(0);
     expect(counts.expedicao).toBe(0);
   });
+
+  it("deve ignorar inserções manuais da expedição (coleta/entrega) nos contadores do painel", () => {
+    const counts = computePcpSectorCounts([
+      {
+        id: "m1",
+        titulo: "73864",
+        setor: "expedicao",
+        setor_status: "aguardando_expedicao",
+        status: "arquivo_liberado",
+        arquivado: false,
+        tipo_entrega: ["coleta", "demanda_manual"],
+        tipo_trabalho: "Coleta / Buscar",
+      },
+      {
+        id: "m2",
+        titulo: "73992",
+        setor: "expedicao",
+        setor_status: "aguardando_expedicao",
+        status: "arquivo_liberado",
+        arquivado: false,
+        tipo_entrega: ["entrega", "demanda_manual"],
+        tipo_trabalho: "Entrega Direta",
+      },
+      {
+        id: "e1",
+        titulo: "74000",
+        setor: "expedicao",
+        setor_status: "entrada",
+        status: "arquivo_liberado",
+        arquivado: false,
+        tipo_entrega: ["CARRO"],
+        tipo_trabalho: "Novo",
+      },
+    ]);
+
+    expect(counts.expedicao).toBe(1);
+    expect(counts.producao).toBe(0);
+    expect(counts.preImpressao).toBe(0);
+  });
 });

@@ -186,6 +186,8 @@ export function computePcpSectorCounts(orders: Array<{
   setor_status?: string | null;
   status?: string | null;
   arquivado?: boolean | null;
+  tipo_entrega?: string[] | null;
+  tipo_trabalho?: string | null;
 }>): SectorFlowCounts {
   const NON_PRODUCTION_SECTORS = ["faturamento", "compras", "manutencao", "provas"];
 
@@ -196,6 +198,7 @@ export function computePcpSectorCounts(orders: Array<{
 
   orders.forEach((row) => {
     if (row.arquivado) return;
+    if (isManualDeliveryDemand(row)) return;
     const titulo = (row.titulo || "").trim().toUpperCase();
     if (!titulo) return;
 
@@ -692,8 +695,9 @@ export default function PcpPage() {
 
     const entries: ExpedicaoEntry[] = [];
     orderMap.forEach((o: any) => {
-      // Exclui sub-ordens e setores internos que não representam entrega
+      // Exclui sub-ordens, inserções manuais da expedição e setores internos que não representam entrega
       if (o.om_numero || o.oc_numero || o.nc_numero) return;
+      if (isManualDeliveryDemand(o)) return;
       if (o.setor === "faturamento" || o.setor === "qualidade" || o.setor === "ctp" || o.setor === "digital" || o.setor === "provas") return;
       if (isProofDeliveryOrder(o)) return;
       if (o.parent_order_id) return;
@@ -896,7 +900,7 @@ export default function PcpPage() {
     try {
       const { data, error } = await supabase
         .from("orders")
-        .select("id, titulo, setor, setor_status, status, arquivado")
+        .select("id, titulo, setor, setor_status, status, arquivado, tipo_entrega, tipo_trabalho")
         .eq("arquivado", false);
 
       if (error || !data) return;
