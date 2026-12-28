@@ -1328,8 +1328,8 @@ export default function EntregasPage() {
                         title="Selecionar todas as entregas"
                       />
                     </TableHead>
-                    <TableHead className="whitespace-nowrap w-[40px]" style={{ width: 40 }}>Flags</TableHead>
-                    <TableHead className="whitespace-nowrap w-[72px]" style={{ width: 72 }}>OS</TableHead>
+                    <TableHead className="whitespace-nowrap w-[48px] text-center" style={{ width: 48 }}>Flags</TableHead>
+                    <TableHead className="whitespace-nowrap w-[88px]" style={{ width: 88 }}>OS</TableHead>
                     <TableHead className="whitespace-nowrap w-[155px]" style={{ width: 155 }}>Cliente</TableHead>
                     <TableHead className="whitespace-nowrap w-[250px]" style={{ width: 250 }}>Descrição</TableHead>
                     <TableHead className="whitespace-nowrap w-[132px] bg-blue-100 dark:bg-blue-900/30" style={{ width: 132 }}>
@@ -1411,13 +1411,13 @@ export default function EntregasPage() {
                             />
                           </TableCell>
 
-                          {/* 1. Flags (Prioridade marca/desmarca, Coleta, Urgente) */}
-                          <TableCell className="whitespace-nowrap">
-                            <div className="flex items-center gap-1">
+                          {/* 1. Flags (Prioridade marca/desmarca, Urgente) */}
+                          <TableCell className="whitespace-nowrap !px-1.5">
+                            <div className="flex items-center justify-center gap-0.5">
                               <Button
                                 size="icon"
                                 variant="ghost"
-                                className="h-5 w-5 p-0 text-muted-foreground hover:text-amber-500"
+                                className="h-5 w-5 p-0 text-muted-foreground hover:text-amber-500 shrink-0"
                                 onClick={async () => {
                                   const nextPriority = !isPriority;
                                   for (const id of stop.allOrderIds) {
@@ -1449,25 +1449,9 @@ export default function EntregasPage() {
                                 />
                               </Button>
 
-                              {order.tipo_entrega?.includes("coleta") ? (
-                                <span
-                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-500 dark:text-amber-400 border border-amber-500/30"
-                                  title="Demanda de Coleta / Buscar"
-                                >
-                                  <PackagePlus className="h-3 w-3" /> Coleta
-                                </span>
-                              ) : order.tipo_entrega?.includes("demanda_manual") ? (
-                                <span
-                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-500 dark:text-blue-400 border border-blue-500/30"
-                                  title="Demanda Manual de Entrega"
-                                >
-                                  <Truck className="h-3 w-3" /> Entrega
-                                </span>
-                              ) : null}
-
                               {order.urgente && (
                                 <span
-                                  className="inline-flex items-center px-1 py-0.5 rounded text-[10px] font-bold bg-red-500/15 text-red-500 border border-red-500/30"
+                                  className="inline-flex items-center px-0.5 py-0.5 rounded text-[10px] font-bold bg-red-500/15 text-red-500 border border-red-500/30 shrink-0"
                                   title="Demanda Marcada como Urgente"
                                 >
                                   <AlertTriangle className="h-3 w-3" />
@@ -1537,6 +1521,21 @@ export default function EntregasPage() {
                                   Prova Digital
                                 </Badge>
                               )}
+                              {order.tipo_entrega?.includes("coleta") ? (
+                                <span
+                                  className="inline-flex items-center gap-1 px-1.5 py-0 rounded text-[9px] font-bold bg-amber-500/15 text-amber-500 dark:text-amber-400 border border-amber-500/30 w-fit mt-0.5"
+                                  title="Demanda de Coleta / Buscar"
+                                >
+                                  <PackagePlus className="h-2.5 w-2.5" /> Coleta
+                                </span>
+                              ) : order.tipo_entrega?.includes("demanda_manual") ? (
+                                <span
+                                  className="inline-flex items-center gap-1 px-1.5 py-0 rounded text-[9px] font-bold bg-blue-500/15 text-blue-500 dark:text-blue-400 border border-blue-500/30 w-fit mt-0.5"
+                                  title="Demanda Manual de Entrega"
+                                >
+                                  <Truck className="h-2.5 w-2.5" /> Entrega
+                                </span>
+                              ) : null}
                             </div>
                           </TableCell>
 
