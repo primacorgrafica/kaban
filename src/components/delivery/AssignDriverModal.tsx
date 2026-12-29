@@ -20,6 +20,7 @@ interface AssignDriverModalProps {
 
 export function AssignDriverModal({ order, open, onOpenChange, onSuccess }: AssignDriverModalProps) {
   const [entregadores, setEntregadores] = useState<Entregador[]>([]);
+  const [driversWithoutLogin, setDriversWithoutLogin] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [selectedDriverId, setSelectedDriverId] = useState<string>("none");
@@ -40,7 +41,12 @@ export function AssignDriverModal({ order, open, onOpenChange, onSuccess }: Assi
         const activeOnly = res.data
           .filter((d) => d.ativo && d.user_id)
           .sort((a, b) => a.nome_completo.localeCompare(b.nome_completo));
+        const noLogin = res.data
+          .filter((d) => d.ativo && !d.user_id)
+          .map((d) => `${d.nome_completo}${d.sobrenome ? ` ${d.sobrenome}` : ""}`.trim())
+          .sort((a, b) => a.localeCompare(b));
         setEntregadores(activeOnly);
+        setDriversWithoutLogin(noLogin);
       }
       setLoading(false);
     };
@@ -173,7 +179,12 @@ export function AssignDriverModal({ order, open, onOpenChange, onSuccess }: Assi
             </Select>
             {entregadores.length === 0 && !loading && (
               <p className="text-[11px] text-muted-foreground">
-                Nenhum entregador cadastrado. Acesse a gestão de usuários para cadastrar motoboys.
+                Nenhum entregador com login vinculado. Acesse Cadastro de Entregadores para vincular ou criar login.
+              </p>
+            )}
+            {driversWithoutLogin.length > 0 && !loading && (
+              <p className="text-[11px] text-amber-500">
+                Sem login vinculado (não aparecem na lista): {driversWithoutLogin.join(", ")}. Crie ou vincule um login em Cadastro de Entregadores para atribuir O.S. diretamente.
               </p>
             )}
           </div>

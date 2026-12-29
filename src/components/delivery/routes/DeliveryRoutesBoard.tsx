@@ -32,10 +32,10 @@ import { GroupOrdersModal } from "./GroupOrdersModal";
 import { DeliveryCompletedDetailsModal } from "../DeliveryCompletedDetailsModal";
 import {
   assignOrderToRoute,
+  assignDriverToRouteDb,
   reorderRouteStops,
   toggleDeliveryPriority,
   ungroupOrderFromStop,
-  saveEntregador,
 } from "@/lib/deliveryService";
 import {
   ROTAS_DISPONIVEIS,
@@ -45,7 +45,6 @@ import {
 } from "@/types/delivery";
 import type { Order } from "@/types/order";
 import { cleanOsNumber } from "@/components/ProductionCard";
-import { supabase } from "@/integrations/supabase/client";
 
 interface DeliveryRoutesBoardProps {
   orders: Order[];
@@ -106,8 +105,10 @@ export function DeliveryRoutesBoard({
   // Manipulador de Atribuição de Rota
   const handleChangeRoute = async (orderIds: string[], newRouteId: RotaId | null) => {
     try {
-      for (const id of orderIds) {
-        await assignOrderToRoute(id, newRouteId);
+      const res = await assignOrderToRoute(orderIds, newRouteId);
+      if (!res.success) {
+        toast.error(`Erro ao mover entrega: ${res.error || "Operação bloqueada."}`);
+        return;
       }
       toast.success(
         newRouteId
@@ -199,47 +200,32 @@ export function DeliveryRoutesBoard({
   };
 
   // Manipulador para Atribuir Motorista à Rota Inteira
-  const handleAssignDriverToRoute = async (rotaId: RotaId, driverUserId: string | null) => {
-    try {
-      const routeOrders = ordersByRoute.get(rotaId) || [];
-      const activeRouteOrders = routeOrders.filter((o) => o.status_entrega !== "entregue");
+  const handleAssignDriverToRoute = async (rotaId: RotaId, driverKey: string | null) => {
+    const routeOrders = ordersByRoute.get(rotaId) || [];
+    const activeRouteOrders = routeOrders.filter((o) => o.status_entrega !== "entregue");
 
-      // 1. Atualiza ordens ativas da rota
-      if (activeRouteOrders.length > 0) {
-        await supabase
-          .from("orders")
-          .update({
-            entregador_id: driverUserId,
-            status_entrega: driverUserId ? "atribuido" : "pendente",
-          })
-          .in(
-            "id",
-            activeRouteOrders.map((o) => o.id)
-          );
-      }
+    const res = await assignDriverToRouteDb({
+      rotaId,
+      driverKey,
+      entregadores,
+      activeOrderIds: activeRouteOrders.map((o) => o.id),
+    });
 
-      // 2. Se for atribuir motorista, salva vínculo na tabela entregadores
-      if (driverUserId) {
-        const driver = entregadores.find((e) => e.user_id === driverUserId);
-        if (driver) {
-          await saveEntregador({
-            ...driver,
-            user_id: driver.user_id,
-            nome_completo: driver.nome_completo,
-            rota_atribuida: rotaId,
-          });
-        }
-      }
+    if (!res.success) {
+      toast.error(res.error || `Erro ao vincular motorista à Rota ${rotaId}.`);
+      return;
+    }
 
+    if (res.warning) {
+      toast.warning(res.warning, { duration: 7000 });
+    } else {
       toast.success(
-        driverUserId
-          ? `Motorista atribuído à Rota ${rotaId} e suas ${activeRouteOrders.length} entregas!`
+        driverKey
+          ? `Motorista atribuído à Rota ${rotaId}${activeRouteOrders.length > 0 ? ` e suas ${activeRouteOrders.length} entregas` : ""}!`
           : `Motorista desvinculado da Rota ${rotaId}.`
       );
-      onRefresh();
-    } catch (err: any) {
-      toast.error(`Erro ao vincular motorista à rota: ${err.message || err}`);
     }
+    onRefresh();
   };
 
   // Detalhes da rota selecionada para pausa

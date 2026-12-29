@@ -293,6 +293,150 @@ export async function assignOrderToRoute(
 }
 
 /**
+ * Vincula ou desvincula um entregador a uma rota inteira no Quadro de Rotas.
+ * - Atualiza diretamente apenas `rota_atribuida` na tabela `entregadores` (evitando falhas por campos legados como placa).
+ * - Limpa `rota_atribuida` de qualquer outro entregador anteriormente vinculado à mesma rota.
+ * - Só grava `orders.entregador_id` quando o entregador possui `user_id` (FK para `auth.users`),
+ *   impedindo erro silencioso de foreign key para entregadores cadastrados sem login.
+ */
+export async function assignDriverToRouteDb(params: {
+  rotaId: RotaId;
+  driverKey: string | null;
+  entregadores: Entregador[];
+  activeOrderIds: string[];
+}): Promise<{
+  success: boolean;
+  warning?: string;
+  error?: string;
+  updatedOrdersCount?: number;
+}> {
+  const { rotaId, driverKey, entregadores, activeOrderIds } = params;
+  const now = new Date().toISOString();
+
+  try {
+    const selectedDriver = driverKey
+      ? entregadores.find((e) => e.user_id === driverKey || e.id === driverKey) || null
+      : null;
+
+    if (driverKey && !selectedDriver) {
+      return {
+        success: false,
+        error: "Entregador selecionado não foi encontrado. Atualize a página e tente novamente.",
+      };
+    }
+
+    // 1. Libera outros entregadores que estavam vinculados a esta mesma rota
+    let clearQuery = supabase
+      .from("entregadores" as any)
+      .update({ rota_atribuida: null, updated_at: now })
+      .eq("rota_atribuida", rotaId);
+    if (selectedDriver) {
+      clearQuery = clearQuery.neq("id", selectedDriver.id);
+    }
+    const { error: clearErr } = await clearQuery;
+    if (clearErr) {
+      return {
+        success: false,
+        error: `Sem permissão ou erro ao desvincular rota anterior: ${clearErr.message}`,
+      };
+    }
+
+    // 2. Vincula a rota no registro do entregador selecionado
+    if (selectedDriver) {
+      const { error: assignDriverErr } = await supabase
+        .from("entregadores" as any)
+        .update({ rota_atribuida: rotaId, updated_at: now })
+        .eq("id", selectedDriver.id);
+
+      if (assignDriverErr) {
+        return {
+          success: false,
+          error: `Erro ao vincular ${selectedDriver.nome_completo} à Rota ${rotaId}: ${assignDriverErr.message}`,
+        };
+      }
+    }
+
+    // 3. Atualiza as O.S. ativas da rota somente com um auth.users.id válido (ou null ao desvincular)
+    let updatedOrdersCount = 0;
+    let warning: string | undefined;
+
+    if (activeOrderIds.length > 0) {
+      if (selectedDriver && !selectedDriver.user_id) {
+        // Libera ordens 'atribuido' do motorista anterior para não ficarem presas no app errado
+        await supabase
+          .from("orders")
+          .update({
+            entregador_id: null,
+            status_entrega: "pendente",
+            updated_at: now,
+          })
+          .in("id", activeOrderIds)
+          .eq("status_entrega", "atribuido");
+
+        warning = `${selectedDriver.nome_completo} foi vinculado à Rota ${rotaId}, mas está sem login do app (user_id). Para receber as O.S. no celular e vincular às ordens, crie/vincule um login em Cadastro de Entregadores.`;
+      } else {
+        const nextDriverUserId = selectedDriver ? selectedDriver.user_id : null;
+        let pendingOrdersQuery = supabase
+          .from("orders")
+          .update({
+            entregador_id: nextDriverUserId,
+            status_entrega: nextDriverUserId ? "atribuido" : "pendente",
+            updated_at: now,
+          })
+          .in("id", activeOrderIds);
+
+        if (nextDriverUserId) {
+          pendingOrdersQuery = pendingOrdersQuery.or(
+            "status_entrega.is.null,status_entrega.in.(pendente,atribuido)"
+          );
+        } else {
+          pendingOrdersQuery = pendingOrdersQuery.eq("status_entrega", "atribuido");
+        }
+
+        const { error: ordersErr } = await pendingOrdersQuery;
+
+        if (ordersErr) {
+          return {
+            success: false,
+            error: `Erro ao atualizar entregas da Rota ${rotaId}: ${ordersErr.message}`,
+          };
+        }
+
+        // Garante também entregador_id atualizado nas O.S. em andamento sem rebaixar status
+        const { error: transitErr } = await supabase
+          .from("orders")
+          .update({
+            entregador_id: nextDriverUserId,
+            updated_at: now,
+          })
+          .in("id", activeOrderIds)
+          .in("status_entrega", ["em_rota", "no_local", "insucesso"]);
+
+        if (transitErr) {
+          return {
+            success: false,
+            error: `Erro ao atualizar entregas em andamento da Rota ${rotaId}: ${transitErr.message}`,
+          };
+        }
+
+        updatedOrdersCount = activeOrderIds.length;
+      }
+    }
+
+    return {
+      success: true,
+      warning,
+      updatedOrdersCount,
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      error: err?.message || "Erro inesperado ao vincular motorista à rota.",
+    };
+  }
+}
+
+/**
  * Reordena sequencialmente as paradas de uma rota (1ª parada, 2ª parada, 3ª parada...)
  */
 export async function reorderRouteStops(

@@ -1259,8 +1259,10 @@ export default function EntregasPage() {
                                 <DropdownMenuItem
                                   key={r.id}
                                   onClick={async () => {
-                                    for (const id of stop.allOrderIds) {
-                                      await assignOrderToRoute(id, r.id);
+                                    const res = await assignOrderToRoute(stop.allOrderIds, r.id);
+                                    if (!res.success) {
+                                      toast.error(`Erro ao alocar rota: ${res.error || "Operação bloqueada."}`);
+                                      return;
                                     }
                                     toast.success(`Demanda alocada na ${r.label}`);
                                     const idSet = new Set(stop.allOrderIds);
@@ -1279,8 +1281,10 @@ export default function EntregasPage() {
                                   <DropdownMenuSeparator />
                                   <DropdownMenuItem
                                     onClick={async () => {
-                                      for (const id of stop.allOrderIds) {
-                                        await assignOrderToRoute(id, null);
+                                      const res = await assignOrderToRoute(stop.allOrderIds, null);
+                                      if (!res.success) {
+                                        toast.error(`Erro ao remover da rota: ${res.error || "Operação bloqueada."}`);
+                                        return;
                                       }
                                       toast.info("Demanda removida da rota.");
                                       const idSet = new Set(stop.allOrderIds);
@@ -1850,8 +1854,10 @@ export default function EntregasPage() {
                                   <DropdownMenuItem
                                     key={r.id}
                                     onClick={async () => {
-                                      for (const id of stop.allOrderIds) {
-                                        await assignOrderToRoute(id, r.id);
+                                      const res = await assignOrderToRoute(stop.allOrderIds, r.id);
+                                      if (!res.success) {
+                                        toast.error(`Erro ao alocar rota: ${res.error || "Operação bloqueada."}`);
+                                        return;
                                       }
                                       toast.success(`Demanda alocada na ${r.label}`);
                                       const idSet = new Set(stop.allOrderIds);
@@ -1872,8 +1878,10 @@ export default function EntregasPage() {
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem
                                       onClick={async () => {
-                                        for (const id of stop.allOrderIds) {
-                                          await assignOrderToRoute(id, null);
+                                        const res = await assignOrderToRoute(stop.allOrderIds, null);
+                                        if (!res.success) {
+                                          toast.error(`Erro ao remover da rota: ${res.error || "Operação bloqueada."}`);
+                                          return;
                                         }
                                         toast.info("Demanda removida da rota.");
                                         const idSet = new Set(stop.allOrderIds);

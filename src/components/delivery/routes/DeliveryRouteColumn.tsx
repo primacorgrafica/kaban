@@ -226,6 +226,11 @@ export function DeliveryRouteColumn({
                           <span className="font-medium">
                             {e.nome_completo}{e.sobrenome ? ` ${e.sobrenome}` : ""}
                           </span>
+                          {!e.user_id && (
+                            <span className="text-[10px] text-amber-500 font-semibold">
+                              (sem login)
+                            </span>
+                          )}
                           {vehSummary && (
                             <span className="text-[10px] text-muted-foreground">
                               ({vehSummary})
