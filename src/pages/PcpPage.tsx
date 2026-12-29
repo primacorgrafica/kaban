@@ -12,10 +12,10 @@ import { subscribeOrders, subscribeOrdersIncremental } from "@/lib/realtimeManag
 import {
   Tv, Maximize2, Minimize2, Volume2, VolumeX, Clock,
   CheckCircle2, Layers, RefreshCw,
-  AlertTriangle, Zap, Monitor, Factory, Truck, Link2, Snowflake,
+  AlertTriangle, Zap, Monitor, Factory, Truck, Link2, Sparkles,
   Search, X, ArrowRight, MapPin, RotateCcw, Archive, User, HardHat
 } from "lucide-react";
-import { SnowfallOverlay } from "@/components/pcp/SnowfallOverlay";
+import { FireworksOverlay } from "@/components/pcp/FireworksOverlay";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Order } from "@/types/order";
@@ -366,14 +366,14 @@ export default function PcpPage() {
   const [provasEmailTab, setProvasEmailTab] = useState<"hoje" | "anteriores">("hoje");
   const [provasDigitaisTab, setProvasDigitaisTab] = useState<"hoje" | "anteriores">("hoje");
   const [expedicaoTab, setExpedicaoTab] = useState<"hoje" | "anteriores">("hoje");
-  const [snowEnabled, setSnowEnabled] = useState(() => {
-    const saved = localStorage.getItem("primacor_pcp_snow_enabled");
+  const [fireworksEnabled, setFireworksEnabled] = useState(() => {
+    const saved = localStorage.getItem("primacor_pcp_fireworks_enabled");
     return saved === null ? true : saved === "true";
   });
-  const handleToggleSnow = () => {
-    setSnowEnabled((prev) => {
+  const handleToggleFireworks = () => {
+    setFireworksEnabled((prev) => {
       const next = !prev;
-      localStorage.setItem("primacor_pcp_snow_enabled", String(next));
+      localStorage.setItem("primacor_pcp_fireworks_enabled", String(next));
       return next;
     });
   };
@@ -1268,7 +1268,7 @@ export default function PcpPage() {
   // Conteúdo principal
   const mainContent = (
     <div className={`flex flex-col h-auto min-h-full lg:h-full font-pcp ${isTvMode ? "bg-[#050811] text-slate-100 p-3 sm:p-4 select-none" : "space-y-3 text-foreground"}`}>
-      <SnowfallOverlay enabled={snowEnabled} />
+      <FireworksOverlay enabled={fireworksEnabled} />
       {/* BARRA SUPERIOR: CABEÇALHO COM LOGO & RELÓGIO */}
       <div className="flex flex-col xl:flex-row items-center justify-between gap-2.5 sm:gap-3 p-2.5 sm:p-4 rounded-2xl glass-bento shrink-0">
         {/* Identificação: Logo Primacor à esquerda antes do título PAINEL */}
@@ -1457,17 +1457,17 @@ export default function PcpPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={handleToggleSnow}
-              aria-pressed={snowEnabled}
+              onClick={handleToggleFireworks}
+              aria-pressed={fireworksEnabled}
               className={`h-8 px-2.5 rounded-xl border text-xs gap-1.5 transition-all cursor-pointer ${
-                snowEnabled
-                  ? "bg-sky-500/15 border-sky-400/50 text-sky-200 shadow-xs hover:bg-sky-500/25"
+                fireworksEnabled
+                  ? "bg-amber-500/15 border-amber-400/50 text-amber-200 shadow-xs hover:bg-amber-500/25"
                   : "bg-muted/60 dark:bg-[#11212D]/80 border-border dark:border-[#4A5C6A]/40 text-muted-foreground dark:text-[#CCD0CF] hover:text-foreground dark:hover:text-white"
               }`}
-              title={snowEnabled ? "Neve ativada — clique para desativar" : "Neve desativada — clique para ativar"}
+              title={fireworksEnabled ? "Fogos ativados — clique para desativar" : "Fogos desativados — clique para ativar"}
             >
-              <Snowflake className={`h-3.5 w-3.5 ${snowEnabled ? "text-sky-300" : ""}`} />
-              <span className="hidden xl:inline">{snowEnabled ? "Neve ativada" : "Neve desativada"}</span>
+              <Sparkles className={`h-3.5 w-3.5 ${fireworksEnabled ? "text-amber-300" : ""}`} />
+              <span className="hidden xl:inline">{fireworksEnabled ? "Fogos ativados" : "Fogos desativados"}</span>
             </Button>
 
             <Button
