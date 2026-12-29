@@ -45,6 +45,7 @@ import {
   Star,
   Filter,
   Unlink,
+  Pencil,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -72,6 +73,7 @@ import { DeliveryMonitoringTab } from "@/components/delivery/monitoring/Delivery
 import { DeliveryCompletedDetailsModal } from "@/components/delivery/DeliveryCompletedDetailsModal";
 import { SharePointDiagnosticsModal } from "@/components/sharepoint/SharePointDiagnosticsModal";
 import { CreateDeliveryDemandModal } from "@/components/delivery/CreateDeliveryDemandModal";
+import { EditDeliveryModal } from "@/components/delivery/EditDeliveryModal";
 import { DeliveryRoutesBoard } from "@/components/delivery/routes/DeliveryRoutesBoard";
 import { DriverManagementModal } from "@/components/delivery/routes/DriverManagementModal";
 import { MergeOrdersModal } from "@/components/delivery/MergeOrdersModal";
@@ -137,6 +139,8 @@ export default function EntregasPage() {
 
   const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [orderToEdit, setOrderToEdit] = useState<Order | null>(null);
+  const [editGroupOrderIds, setEditGroupOrderIds] = useState<string[]>([]);
   const [entregadores, setEntregadores] = useState<Entregador[]>([]);
   const [regionaisCache, setRegionaisCache] = useState<RegionalWithCount[]>([]);
   const [activeLocalidades, setActiveLocalidades] = useState<LocalidadeComRegional[]>([]);
@@ -1068,6 +1072,18 @@ export default function EntregasPage() {
                         </div>
 
                         <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => {
+                              setOrderToEdit(order);
+                              setEditGroupOrderIds(stop.allOrderIds);
+                            }}
+                            className="h-7 w-7 text-muted-foreground hover:text-primary"
+                            title="Editar entrega"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
                           {stop.isMerged ? (
                             <Button
                               variant="ghost"
@@ -1347,7 +1363,7 @@ export default function EntregasPage() {
                     <TableHead className="whitespace-nowrap w-[74px]">Tipo</TableHead>
                     <TableHead className="whitespace-nowrap w-[138px]">Status Entrega</TableHead>
                     <TableHead className="whitespace-nowrap w-[86px]">Atribuir</TableHead>
-                    <TableHead className="whitespace-nowrap w-[56px] text-center">Ações</TableHead>
+                    <TableHead className="whitespace-nowrap w-[88px] text-center">Ações</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1903,9 +1919,22 @@ export default function EntregasPage() {
                             </DropdownMenu>
                           </TableCell>
 
-                          {/* 14. Ações: Desfazer Fusão / Fundir / Excluir */}
+                          {/* 14. Ações: Editar / Desfazer Fusão / Fundir / Excluir */}
                           <TableCell className="text-center whitespace-nowrap py-1">
                             <div className="flex items-center justify-center gap-1">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  setOrderToEdit(order);
+                                  setEditGroupOrderIds(stop.allOrderIds);
+                                }}
+                                className="h-7 w-7 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                                title="Editar entrega"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+
                               {stop.isMerged ? (
                                 order.rota_numero ? (
                                   <span title="Não é possível desfazer a fusão enquanto a entrega estiver atribuída a uma rota. Remova a rota antes de desfazer.">
@@ -2016,6 +2045,20 @@ export default function EntregasPage() {
       <CreateDeliveryDemandModal
         open={createDemandOpen}
         onOpenChange={setCreateDemandOpen}
+        onSuccess={fetchOrders}
+        entregadores={entregadores}
+      />
+
+      <EditDeliveryModal
+        order={orderToEdit}
+        groupOrderIds={editGroupOrderIds}
+        open={Boolean(orderToEdit)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setOrderToEdit(null);
+            setEditGroupOrderIds([]);
+          }
+        }}
         onSuccess={fetchOrders}
         entregadores={entregadores}
       />

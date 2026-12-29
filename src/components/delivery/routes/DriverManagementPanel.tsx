@@ -37,6 +37,7 @@ import {
   ShieldAlert,
   Lock,
   CheckCircle2,
+  UserX,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -46,6 +47,7 @@ import {
   saveEntregador,
   toggleEntregadorAtivo,
   inactivateEntregador,
+  deleteEntregador,
   createDriverLoginAccount,
 } from "@/lib/deliveryService";
 import {
@@ -95,6 +97,10 @@ export function DriverManagementPanel({
   // Confirmação de inativação ("exclusão lógica")
   const [driverToInactivate, setDriverToInactivate] = useState<Entregador | null>(null);
   const [inactivating, setInactivating] = useState(false);
+
+  // Confirmação de remoção definitiva ("exclusão física")
+  const [driverToDelete, setDriverToDelete] = useState<Entregador | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Estado do formulário
   const [isEditing, setIsEditing] = useState(false);
@@ -344,6 +350,34 @@ export function DriverManagementPanel({
     }
   };
 
+  const handleConfirmDelete = async () => {
+    if (!driverToDelete || !canManage) return;
+    setDeleting(true);
+    try {
+      const res = await deleteEntregador(driverToDelete.id);
+      if (!res.success) {
+        const msg = res.error || "Erro desconhecido.";
+        if (msg.toLowerCase().includes("row-level security") || msg.toLowerCase().includes("permission denied")) {
+          toast.error("Apenas administradores podem remover um entregador definitivamente.");
+        } else {
+          toast.error(`Falha ao remover entregador: ${msg}`);
+        }
+        return;
+      }
+      toast.success(`Entregador ${driverToDelete.nome_completo} removido definitivamente.`);
+      if (editingId === driverToDelete.id) {
+        resetForm();
+      }
+      setDriverToDelete(null);
+      await loadData();
+      onDriversUpdated?.();
+    } catch (err: any) {
+      toast.error(err?.message || "Erro ao remover entregador.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const counts = useMemo(() => {
     const ativos = drivers.filter((d) => d.ativo).length;
     const inativos = drivers.filter((d) => !d.ativo).length;
@@ -579,11 +613,11 @@ export function DriverManagementPanel({
                             <Button
                               size="icon"
                               variant="ghost"
-                              className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                              className="h-7 w-7 text-muted-foreground hover:text-amber-500"
                               onClick={() => setDriverToInactivate(driver)}
-                              title="Excluir (inativar) entregador preservando histórico"
+                              title="Inativar entregador (preserva histórico)"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <UserX className="h-3.5 w-3.5" />
                             </Button>
                           ) : (
                             <Button
@@ -595,6 +629,17 @@ export function DriverManagementPanel({
                             >
                               <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
                               Reativar
+                            </Button>
+                          )}
+                          {permissions.isAdmin && (
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                              onClick={() => setDriverToDelete(driver)}
+                              title="Remover entregador definitivamente"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
                             </Button>
                           )}
                         </div>
@@ -1049,9 +1094,45 @@ export function DriverManagementPanel({
             <AlertDialogAction
               onClick={handleConfirmInactivate}
               disabled={inactivating}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90 text-xs"
+              className="bg-amber-600 text-white hover:bg-amber-700 text-xs"
             >
               {inactivating ? "Inativando..." : "Sim, Inativar Entregador"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* CONFIRMAÇÃO DE REMOÇÃO DEFINITIVA */}
+      <AlertDialog
+        open={!!driverToDelete}
+        onOpenChange={(open) => !open && setDriverToDelete(null)}
+      >
+        <AlertDialogContent className="bg-card border-border shadow-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-base font-bold text-foreground">
+              <Trash2 className="h-4 w-4 text-destructive" />
+              Remover Entregador Definitivamente?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-muted-foreground leading-relaxed">
+              Tem certeza que deseja <strong>remover permanentemente</strong>{" "}
+              <strong className="text-foreground">
+                {driverToDelete?.nome_completo} {driverToDelete?.sobrenome || ""}
+              </strong>{" "}
+              do cadastro de entregadores?
+              <br />
+              Esta ação não pode ser desfeita. Caso queira apenas ocultá-lo de novas rotas mantendo o histórico, prefira a opção <strong>Inativar</strong>.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting} className="text-xs">
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDelete}
+              disabled={deleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90 text-xs"
+            >
+              {deleting ? "Removendo..." : "Sim, Remover Definitivamente"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
