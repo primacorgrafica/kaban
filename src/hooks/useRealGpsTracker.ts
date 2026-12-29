@@ -13,6 +13,7 @@ interface UseRealGpsTrackerProps {
   driverId?: string | null;
   enabled?: boolean;
   orderId?: string | null;
+  isEmEntrega?: boolean;
   onPositionUpdate?: (coords: { lat: number; lng: number; speed: number | null }) => void;
 }
 
@@ -20,6 +21,7 @@ export function useRealGpsTracker({
   driverId,
   enabled = true,
   orderId,
+  isEmEntrega,
   onPositionUpdate,
 }: UseRealGpsTrackerProps) {
   const [status, setStatus] = useState<GpsConnectionStatus>("buscando");
@@ -33,6 +35,41 @@ export function useRealGpsTracker({
   const lastSentTimeRef = useRef<number>(0);
   const wakeLockRef = useRef<any>(null);
   const watchIdRef = useRef<number | null>(null);
+  const isEmEntregaRef = useRef<boolean>(isEmEntrega ?? Boolean(orderId));
+  isEmEntregaRef.current = isEmEntrega ?? Boolean(orderId);
+
+  const pushPresenceHeartbeat = useCallback(
+    async (nextStatus?: "disponivel" | "em_entrega" | "offline") => {
+      if (!driverId) return;
+      const nowIso = new Date().toISOString();
+      const targetStatus =
+        nextStatus || (isEmEntregaRef.current ? "em_entrega" : "disponivel");
+
+      try {
+        const updatePayload: Record<string, any> = {
+          status: targetStatus,
+          ultima_atividade: nowIso,
+        };
+
+        if (targetStatus !== "offline" && typeof navigator !== "undefined" && "getBattery" in navigator) {
+          try {
+            const battery: any = await (navigator as any).getBattery();
+            updatePayload.bateria_percentual = Math.round(battery.level * 100);
+          } catch {
+            // Silencioso
+          }
+        }
+
+        await supabase
+          .from("entregadores" as any)
+          .update(updatePayload as any)
+          .eq("user_id", driverId);
+      } catch (err) {
+        console.warn("[Presença] Erro ao atualizar status do entregador:", err);
+      }
+    },
+    [driverId]
+  );
 
   // 1. Screen Wake Lock API (tentativa para evitar desligamento de tela enquanto o app está aberto)
   const requestWakeLock = useCallback(async () => {
@@ -88,7 +125,7 @@ export function useRealGpsTracker({
             velocidade_kmh: speed,
             bateria_percentual: bateriaPct,
             ultima_atividade: nowIso,
-            status: orderId ? "em_entrega" : "disponivel",
+            status: isEmEntregaRef.current ? "em_entrega" : "disponivel",
           } as any)
           .eq("user_id", driverId);
 
@@ -180,7 +217,38 @@ export function useRealGpsTracker({
     }
   }, []);
 
-  // 4. Inicialização do watchPosition e listeners de visibilidade
+  // 4. Heartbeat de presença independente do GPS (funciona mesmo sem permissão/sinal de localização)
+  useEffect(() => {
+    if (!enabled || !driverId || typeof window === "undefined") return;
+
+    void pushPresenceHeartbeat();
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void pushPresenceHeartbeat();
+      }
+    }, 30000);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void pushPresenceHeartbeat();
+      }
+    };
+    const handlePageHide = () => {
+      void pushPresenceHeartbeat("offline");
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("pagehide", handlePageHide);
+
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("pagehide", handlePageHide);
+      void pushPresenceHeartbeat("offline");
+    };
+  }, [enabled, driverId, pushPresenceHeartbeat]);
+
+  // 5. Inicialização do watchPosition e listeners de visibilidade
   useEffect(() => {
     if (!enabled || typeof navigator === "undefined" || !navigator.geolocation) {
       setStatus("indisponivel");

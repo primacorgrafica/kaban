@@ -191,6 +191,11 @@ export default function EntregadorPage() {
   }, [orders]);
 
   const effectiveDriverId = canManage && selectedDriverId ? selectedDriverId : user?.id;
+  const isViewingOwnDriverApp = Boolean(user?.id && effectiveDriverId === user.id);
+  const isCurrentlyInDelivery = useMemo(
+    () => orders.some((o) => o.status_entrega === "em_rota" || o.status_entrega === "no_local"),
+    [orders]
+  );
 
   const {
     status: gpsStatus,
@@ -201,8 +206,9 @@ export default function EntregadorPage() {
     wakeLockActive,
   } = useRealGpsTracker({
     driverId: effectiveDriverId,
-    enabled: !!effectiveDriverId,
+    enabled: isViewingOwnDriverApp,
     orderId: activeOrderForTracking?.id || null,
+    isEmEntrega: isCurrentlyInDelivery,
   });
 
   useEffect(() => {

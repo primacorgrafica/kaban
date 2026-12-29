@@ -8,6 +8,28 @@ export type DeliveryStatus =
 
 export type EntregadorStatus = "disponivel" | "em_entrega" | "offline";
 
+/**
+ * Tempo máximo sem sinal (heartbeat ou GPS) para ainda considerar o entregador online no APP.
+ */
+export const DRIVER_ONLINE_TIMEOUT_MS = 3 * 60 * 1000;
+
+/**
+ * Retorna o status efetivo de presença do entregador considerando timeout de `ultima_atividade`.
+ * Evita exibir motoristas como "Disponível" ou "Em Rota" quando fecharam o app sem marcar offline.
+ */
+export function getEffectiveDriverStatus(
+  driver?: { status?: EntregadorStatus | string | null; ultima_atividade?: string | null } | null,
+  nowMs: number = Date.now()
+): EntregadorStatus {
+  if (!driver || !driver.status || driver.status === "offline") return "offline";
+  if (!driver.ultima_atividade) return "offline";
+  const lastMs = new Date(driver.ultima_atividade).getTime();
+  if (Number.isNaN(lastMs) || nowMs - lastMs > DRIVER_ONLINE_TIMEOUT_MS) {
+    return "offline";
+  }
+  return driver.status === "em_entrega" ? "em_entrega" : "disponivel";
+}
+
 export type RotaId = "1" | "2" | "3" | "4" | "5" | "6" | "RETIRA";
 
 export type VeiculoCategoria = "moto" | "carro";

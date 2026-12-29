@@ -29,6 +29,12 @@ export function DeliveryMonitoringTab({
   const [calculatingRoute, setCalculatingRoute] = useState(false);
   const [realtimeStatus, setRealtimeStatus] = useState<"conectado" | "reconectando" | "offline">("conectado");
   const [lastRefreshedAt, setLastRefreshedAt] = useState<Date>(new Date());
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowTick(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // 1. Carrega lista inicial de motoristas/entregadores
   const loadDrivers = useCallback(async () => {
@@ -303,6 +309,7 @@ export function DeliveryMonitoringTab({
           activeOrders={activeOrders}
           selectedDriverId={selectedDriverId}
           activeRoute={activeRoute}
+          nowMs={nowTick}
           onSelectDriver={handleSelectDriver}
           onFocusDriver={handleFocusDriver}
         />

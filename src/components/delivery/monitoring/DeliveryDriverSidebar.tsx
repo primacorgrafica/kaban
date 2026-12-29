@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import type { Entregador, OsrmRouteResult } from "@/types/delivery";
+import { getEffectiveDriverStatus, type Entregador, type OsrmRouteResult } from "@/types/delivery";
 import type { Order } from "@/types/order";
 
 interface DeliveryDriverSidebarProps {
@@ -24,6 +24,7 @@ interface DeliveryDriverSidebarProps {
   activeOrders: Order[];
   selectedDriverId: string | null;
   activeRoute: OsrmRouteResult | null;
+  nowMs?: number;
   onSelectDriver: (driverId: string) => void;
   onFocusDriver: (driver: Entregador, order?: Order) => void;
 }
@@ -33,6 +34,7 @@ export function DeliveryDriverSidebar({
   activeOrders,
   selectedDriverId,
   activeRoute,
+  nowMs,
   onSelectDriver,
   onFocusDriver,
 }: DeliveryDriverSidebarProps) {
@@ -47,9 +49,9 @@ export function DeliveryDriverSidebar({
     return matchName || matchPlate;
   });
 
-  const countEmEntrega = activeDrivers.filter((d) => d.status === "em_entrega").length;
-  const countDisponivel = activeDrivers.filter((d) => d.status === "disponivel").length;
-  const countOffline = activeDrivers.filter((d) => !d.status || d.status === "offline").length;
+  const countEmEntrega = activeDrivers.filter((d) => getEffectiveDriverStatus(d, nowMs) === "em_entrega").length;
+  const countDisponivel = activeDrivers.filter((d) => getEffectiveDriverStatus(d, nowMs) === "disponivel").length;
+  const countOffline = activeDrivers.filter((d) => getEffectiveDriverStatus(d, nowMs) === "offline").length;
 
   return (
     <aside className="w-full lg:w-96 flex flex-col h-full bg-slate-900/90 border border-border rounded-2xl overflow-hidden backdrop-blur-md shadow-xl shrink-0">
@@ -115,7 +117,7 @@ export function DeliveryDriverSidebar({
                 })
               : "Sem sinal recente";
 
-            const isOnline = driver.status !== "offline";
+            const effectiveStatus = getEffectiveDriverStatus(driver, nowMs);
 
             return (
               <div
@@ -132,9 +134,9 @@ export function DeliveryDriverSidebar({
                   <div className="flex items-center gap-2 min-w-0">
                     <div
                       className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
-                        driver.status === "em_entrega"
+                        effectiveStatus === "em_entrega"
                           ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40"
-                          : driver.status === "disponivel"
+                          : effectiveStatus === "disponivel"
                           ? "bg-blue-500/20 text-blue-400 border border-blue-500/40"
                           : "bg-slate-800 text-slate-500 border border-slate-700"
                       }`}
@@ -143,10 +145,11 @@ export function DeliveryDriverSidebar({
                     </div>
                     <div className="min-w-0">
                       <h4 className="text-xs font-bold text-slate-100 truncate">
-                        {driver.nome_completo}
+                        {driver.nome_completo}{driver.sobrenome ? ` ${driver.sobrenome}` : ""}
                       </h4>
                       <p className="text-[10px] text-muted-foreground truncate">
                         {driver.modelo_veiculo || "Motocicleta"} • {driver.placa_veiculo || "Sem placa"}
+                        {!driver.user_id ? " • sem login" : ""}
                       </p>
                     </div>
                   </div>
@@ -154,16 +157,16 @@ export function DeliveryDriverSidebar({
                   <Badge
                     variant="outline"
                     className={`text-[10px] uppercase font-bold shrink-0 ${
-                      driver.status === "em_entrega"
+                      effectiveStatus === "em_entrega"
                         ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                        : driver.status === "disponivel"
+                        : effectiveStatus === "disponivel"
                         ? "bg-blue-500/10 text-blue-400 border-blue-500/30"
                         : "bg-slate-800 text-slate-400 border-slate-700"
                     }`}
                   >
-                    {driver.status === "em_entrega"
+                    {effectiveStatus === "em_entrega"
                       ? "Em Rota"
-                      : driver.status === "disponivel"
+                      : effectiveStatus === "disponivel"
                       ? "Disponível"
                       : "Offline"}
                   </Badge>
@@ -197,9 +200,9 @@ export function DeliveryDriverSidebar({
                 {assignedOrder && (
                   <div className="mt-2.5 p-2 rounded-lg bg-slate-900/80 border border-slate-800 space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-rose-400">O.S. {assignedOrder.numero_os}</span>
+                      <span className="font-bold text-rose-400">O.S. {assignedOrder.titulo}</span>
                       <span className="text-[11px] text-slate-300 truncate max-w-[140px]">
-                        {assignedOrder.cliente_nome}
+                        {assignedOrder.cliente}
                       </span>
                     </div>
 
