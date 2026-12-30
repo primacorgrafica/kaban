@@ -23,6 +23,10 @@ import {
   FileCheck,
   Split,
   Eye,
+  UserPlus,
+  UserCheck,
+  Bike,
+  Car,
 } from "lucide-react";
 import type { Order } from "@/types/order";
 import {
@@ -58,6 +62,8 @@ interface DeliveryStopCardProps {
   onOpenGroupModal: (order: Order) => void;
   onCompleteRetira: (order: Order) => void;
   onViewDeliveredDetails: (order: Order) => void;
+  driverName?: string | null;
+  onAssignDriver?: (order: Order) => void;
 }
 
 export function DeliveryStopCard({
@@ -73,6 +79,8 @@ export function DeliveryStopCard({
   onOpenGroupModal,
   onCompleteRetira,
   onViewDeliveredDetails,
+  driverName,
+  onAssignDriver,
 }: DeliveryStopCardProps) {
   const isRetira = rotaId === "RETIRA";
   const isGrouped = stop.orders.length > 1;
@@ -260,6 +268,46 @@ export function DeliveryStopCard({
           </a>
         )}
       </div>
+
+      {/* ATRIBUIÇÃO DE ENTREGADOR + VEÍCULO DIRETAMENTE NO CARD */}
+      {!isRetira && onAssignDriver && (
+        <button
+          type="button"
+          onClick={() => onAssignDriver(primaryOrder)}
+          disabled={allDelivered}
+          className={`w-full flex items-center justify-between gap-2 px-2 py-1 rounded-lg border text-[11px] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+            driverName
+              ? "bg-primary/10 border-primary/30 text-foreground hover:bg-primary/15"
+              : "bg-muted/30 border-dashed border-border text-muted-foreground hover:text-primary hover:border-primary/40"
+          }`}
+          title={
+            driverName
+              ? "Clique para alterar entregador ou veículo"
+              : "Clique para atribuir entregador e veículo"
+          }
+        >
+          <span className="flex items-center gap-1.5 min-w-0 truncate">
+            {driverName ? (
+              <UserCheck className="h-3 w-3 text-primary shrink-0" />
+            ) : (
+              <UserPlus className="h-3 w-3 shrink-0" />
+            )}
+            <span className="truncate font-medium">
+              {driverName || "Atribuir motorista"}
+            </span>
+          </span>
+          {driverName && primaryOrder?.tipo_veiculo_entrega && (
+            <span className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground shrink-0 uppercase font-semibold">
+              {primaryOrder.tipo_veiculo_entrega === "carro" ? (
+                <Car className="h-3 w-3" />
+              ) : (
+                <Bike className="h-3 w-3" />
+              )}
+              {primaryOrder.tipo_veiculo_entrega === "carro" ? "Carro" : "Moto"}
+            </span>
+          )}
+        </button>
+      )}
 
       {/* BARRA DE AÇÕES INFERIOR: REORDENAÇÃO, MUDANÇA DE ROTA E AGRUPAMENTO */}
       <div className="flex items-center justify-between border-t border-border/50 pt-2 text-xs">

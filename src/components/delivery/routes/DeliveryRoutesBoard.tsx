@@ -39,6 +39,7 @@ import { DeliveryPauseRouteModal } from "./DeliveryPauseRouteModal";
 import { DeliveryRetiraCompleteModal } from "./DeliveryRetiraCompleteModal";
 import { GroupOrdersModal } from "./GroupOrdersModal";
 import { DeliveryCompletedDetailsModal } from "../DeliveryCompletedDetailsModal";
+import { AssignDriverModal } from "../AssignDriverModal";
 import { FinishedDeliveriesDashboard } from "./FinishedDeliveriesDashboard";
 import {
   assignOrderToRoute,
@@ -99,6 +100,7 @@ export function DeliveryRoutesBoard({
   const [retiraOrderToComplete, setRetiraOrderToComplete] = useState<Order | null>(null);
   const [baseOrderForGrouping, setBaseOrderForGrouping] = useState<Order | null>(null);
   const [selectedDeliveredOrder, setSelectedDeliveredOrder] = useState<Order | null>(null);
+  const [selectedOrderForDriver, setSelectedOrderForDriver] = useState<Order | null>(null);
 
   // Filtra ordens ativas (não arquivadas) pela busca
   const activeOrders = useMemo(() => {
@@ -569,9 +571,7 @@ export function DeliveryRoutesBoard({
             entregadores={entregadores}
             driverMap={driverMap}
             onRefresh={onRefresh}
-            onAssignDriverToRoute={handleAssignDriverToRoute}
-            onSelectRouteVehicle={handleSelectRouteVehicle}
-            selectedVehicleKey={routeVehicleMap[r.id]}
+            onAssignDriverToStop={(order) => setSelectedOrderForDriver(order)}
             onPauseRoute={(id) => setSelectedRouteForPause(id)}
             onMoveUp={(stop) => handleReorder(r.id, stop, "up")}
             onMoveDown={(stop) => handleReorder(r.id, stop, "down")}
@@ -591,7 +591,6 @@ export function DeliveryRoutesBoard({
           entregadores={entregadores}
           driverMap={driverMap}
           onRefresh={onRefresh}
-          onAssignDriverToRoute={handleAssignDriverToRoute}
           onPauseRoute={(id) => setSelectedRouteForPause(id)}
           onMoveUp={(stop) => handleReorder("RETIRA", stop, "up")}
           onMoveDown={(stop) => handleReorder("RETIRA", stop, "down")}
@@ -649,13 +648,24 @@ export function DeliveryRoutesBoard({
       {/* MODAL DE DETALHES DA ENTREGA / PROTOCOLO SHAREPOINT */}
       <DeliveryCompletedDetailsModal
         order={selectedDeliveredOrder}
-        open={!!selectedDeliveredOrder}
+        open={Boolean(selectedDeliveredOrder)}
         onOpenChange={(open) => !open && setSelectedDeliveredOrder(null)}
         driverName={
           selectedDeliveredOrder ? driverMap.get(selectedDeliveredOrder.entregador_id || "") : undefined
         }
         onReopenDelivery={() => {
           setSelectedDeliveredOrder(null);
+          onRefresh();
+        }}
+      />
+
+      {/* MODAL DE ATRIBUIÇÃO DE ENTREGADOR + VEÍCULO A PARTIR DO CARD */}
+      <AssignDriverModal
+        order={selectedOrderForDriver}
+        open={Boolean(selectedOrderForDriver)}
+        onOpenChange={(open) => !open && setSelectedOrderForDriver(null)}
+        onSuccess={() => {
+          setSelectedOrderForDriver(null);
           onRefresh();
         }}
       />
