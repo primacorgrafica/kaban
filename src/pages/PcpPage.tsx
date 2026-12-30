@@ -1384,7 +1384,7 @@ export default function PcpPage() {
 
           {/* Card: Expedição (<=10 verde, 11-20 amarelo, >=21 vermelho — sincronizado com coluna O.S EXPEDIÇÃO) */}
           <div
-            onClick={() => !isTvMode && navigate("/expedicao")}
+            onClick={() => !isTvMode && navigate("/entregas")}
             className={`flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl transition-all border shadow-xs ${
               !isTvMode ? `cursor-pointer ${expTheme.hover} active:scale-95` : ""
             } bg-card/60 dark:bg-[#11212D]/80 ${getSectorBoxBorderClass("expedicao")} text-foreground dark:text-white`}
