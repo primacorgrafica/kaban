@@ -10,8 +10,9 @@ export type EntregadorStatus = "disponivel" | "em_entrega" | "offline";
 
 /**
  * Tempo máximo sem sinal (heartbeat ou GPS) para ainda considerar o entregador online no APP.
+ * 15 minutos cobre pausas normais em que o motorista alterna para Waze/Google Maps ou bloqueia a tela.
  */
-export const DRIVER_ONLINE_TIMEOUT_MS = 3 * 60 * 1000;
+export const DRIVER_ONLINE_TIMEOUT_MS = 15 * 60 * 1000;
 
 /**
  * Retorna o status efetivo de presença do entregador considerando timeout de `ultima_atividade`.

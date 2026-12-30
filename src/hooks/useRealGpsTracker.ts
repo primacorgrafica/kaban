@@ -223,9 +223,7 @@ export function useRealGpsTracker({
 
     void pushPresenceHeartbeat();
     const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
-        void pushPresenceHeartbeat();
-      }
+      void pushPresenceHeartbeat();
     }, 30000);
 
     const handleVisibility = () => {
@@ -234,7 +232,9 @@ export function useRealGpsTracker({
       }
     };
     const handlePageHide = () => {
-      void pushPresenceHeartbeat("offline");
+      if (!isEmEntregaRef.current) {
+        void pushPresenceHeartbeat("offline");
+      }
     };
 
     document.addEventListener("visibilitychange", handleVisibility);
@@ -244,7 +244,9 @@ export function useRealGpsTracker({
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", handleVisibility);
       window.removeEventListener("pagehide", handlePageHide);
-      void pushPresenceHeartbeat("offline");
+      if (!isEmEntregaRef.current) {
+        void pushPresenceHeartbeat("offline");
+      }
     };
   }, [enabled, driverId, pushPresenceHeartbeat]);
 
