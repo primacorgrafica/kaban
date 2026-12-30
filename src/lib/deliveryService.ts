@@ -437,25 +437,28 @@ export async function assignDriverToRouteDb(params: {
 }
 
 /**
- * Reordena sequencialmente as paradas de uma rota (1ª parada, 2ª parada, 3ª parada...)
+ * Reordena sequencialmente as paradas de uma rota (1ª parada, 2ª parada, 3ª parada...).
+ * Aceita lista simples de IDs (`string[]`) ou pares `{ orderId, sequencia }` para paradas agrupadas.
  */
 export async function reorderRouteStops(
   rotaNumero: RotaId,
-  orderedOrderIds: string[]
+  orderedItems: Array<string | { orderId: string; sequencia: number }>
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    if (orderedOrderIds.length === 0) return { success: true };
+    if (orderedItems.length === 0) return { success: true };
 
-    const updates = orderedOrderIds.map((id, index) =>
-      supabase
+    const updates = orderedItems.map((item, index) => {
+      const id = typeof item === "string" ? item : item.orderId;
+      const sequencia = typeof item === "string" ? index + 1 : item.sequencia;
+      return supabase
         .from("orders")
         .update({
           rota_numero: rotaNumero,
-          rota_sequencia: index + 1,
-          ordem_parada: index + 1,
+          rota_sequencia: sequencia,
+          ordem_parada: sequencia,
         })
-        .eq("id", id)
-    );
+        .eq("id", id);
+    });
 
     const results = await Promise.all(updates);
     const firstError = results.find((r) => r.error);
