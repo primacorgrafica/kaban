@@ -57,25 +57,68 @@ export function createDriverLeafletIcon(
   });
 }
 
+export interface RouteMarkerStyle {
+  label: string;
+  bgHex: string;
+  tagBg: string;
+  tagBorder: string;
+  tagText: string;
+  lineColor: string;
+}
+
+export const ROUTE_MARKER_COLORS: Record<string, RouteMarkerStyle> = {
+  "1": { label: "Rota 1", bgHex: "#2563eb", tagBg: "bg-blue-950/95", tagBorder: "border-blue-400/70", tagText: "text-blue-100", lineColor: "#3b82f6" },
+  "2": { label: "Rota 2", bgHex: "#16a34a", tagBg: "bg-emerald-950/95", tagBorder: "border-emerald-400/70", tagText: "text-emerald-100", lineColor: "#22c55e" },
+  "3": { label: "Rota 3", bgHex: "#d97706", tagBg: "bg-amber-950/95", tagBorder: "border-amber-400/70", tagText: "text-amber-100", lineColor: "#f59e0b" },
+  "4": { label: "Rota 4", bgHex: "#9333ea", tagBg: "bg-purple-950/95", tagBorder: "border-purple-400/70", tagText: "text-purple-100", lineColor: "#a855f7" },
+  "5": { label: "Rota 5", bgHex: "#0891b2", tagBg: "bg-cyan-950/95", tagBorder: "border-cyan-400/70", tagText: "text-cyan-100", lineColor: "#06b6d4" },
+  "6": { label: "Rota 6", bgHex: "#db2777", tagBg: "bg-pink-950/95", tagBorder: "border-pink-400/70", tagText: "text-pink-100", lineColor: "#ec4899" },
+  RETIRA: { label: "RETIRA", bgHex: "#7c3aed", tagBg: "bg-violet-950/95", tagBorder: "border-violet-400/70", tagText: "text-violet-100", lineColor: "#8b5cf6" },
+  DEFAULT: { label: "Sem rota", bgHex: "#e11d48", tagBg: "bg-rose-950/95", tagBorder: "border-rose-500/60", tagText: "text-rose-100", lineColor: "#f43f5e" },
+};
+
+export function getRouteMarkerStyle(rotaNumero?: string | null): RouteMarkerStyle {
+  if (rotaNumero && ROUTE_MARKER_COLORS[rotaNumero]) {
+    return ROUTE_MARKER_COLORS[rotaNumero];
+  }
+  return ROUTE_MARKER_COLORS.DEFAULT;
+}
+
 /**
- * Cria o ícone customizado do Cliente Final (Destino da Entrega)
+ * Cria o ícone customizado do Cliente Final / Ponto de Entrega da Rota
  */
-export function createCustomerLeafletIcon(osNumber: string): L.DivIcon {
+export function createCustomerLeafletIcon(
+  osNumber: string,
+  options?: { rotaNumero?: string | null; sequencia?: number | null }
+): L.DivIcon {
   const cleanLabel = (osNumber || "").replace(/^O\.S\.?\s*#?/i, "").trim() || "—";
   const shortDigits = cleanLabel.replace(/\D/g, "").slice(-4) || cleanLabel.slice(0, 4);
+  const rota = options?.rotaNumero || null;
+  const seq = options?.sequencia ?? null;
+  const style = getRouteMarkerStyle(rota);
+
+  const pinText = seq !== null && seq > 0 ? `${seq}` : rota && rota !== "RETIRA" ? `R${rota}` : shortDigits;
+  const badgePrefix = rota
+    ? rota === "RETIRA"
+      ? "RETIRA • "
+      : `R${rota}${seq !== null && seq > 0 ? ` #${seq}` : ""} • `
+    : "";
 
   const html = `
     <div class="relative flex flex-col items-center justify-center cursor-pointer select-none group">
-      <!-- Pino marcador em gota -->
-      <div class="w-8 h-8 rounded-full rounded-br-none -rotate-45 bg-rose-600 border-2 border-white shadow-xl flex items-center justify-center text-white transition-transform group-hover:scale-110">
-        <span class="rotate-45 text-[10px] font-extrabold tracking-tighter">
-          ${shortDigits}
+      <!-- Pino marcador em gota colorido por rota -->
+      <div
+        class="w-8 h-8 rounded-full rounded-br-none -rotate-45 border-2 border-white shadow-xl flex items-center justify-center text-white transition-transform group-hover:scale-110"
+        style="background-color: ${style.bgHex};"
+      >
+        <span class="rotate-45 text-[11px] font-black tracking-tighter">
+          ${pinText}
         </span>
       </div>
 
       <!-- Etiqueta de identificação -->
-      <div class="mt-1 whitespace-nowrap px-2 py-0.5 rounded bg-rose-950/90 border border-rose-500/50 text-[10px] font-bold text-rose-200 shadow-lg pointer-events-none">
-        O.S. ${cleanLabel}
+      <div class="mt-1 whitespace-nowrap px-2 py-0.5 rounded ${style.tagBg} border ${style.tagBorder} text-[10px] font-bold ${style.tagText} shadow-lg pointer-events-none">
+        ${badgePrefix}O.S. ${cleanLabel}
       </div>
     </div>
   `;

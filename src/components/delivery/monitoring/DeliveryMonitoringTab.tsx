@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getEntregadoresList } from "@/lib/deliveryService";
 import { DeliveryMapLeaflet } from "./DeliveryMapLeaflet";
@@ -30,6 +30,7 @@ export function DeliveryMonitoringTab({
   const [realtimeStatus, setRealtimeStatus] = useState<"conectado" | "reconectando" | "offline">("conectado");
   const [lastRefreshedAt, setLastRefreshedAt] = useState<Date>(new Date());
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
+  const attemptedGeocodeIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowTick(Date.now()), 30000);
@@ -88,24 +89,33 @@ export function DeliveryMonitoringTab({
   }, [loadDrivers, loadActiveOrders]);
 
   // 3. Geocodificação automática das ordens ativas sem latitude/longitude via Nominatim
+  // Prioriza as O.S. já alocadas em rotas e evita re-tentativas duplicadas.
   useEffect(() => {
     if (activeOrders.length === 0) return;
 
     let isMounted = true;
-    const ordersNeedingGeocode = activeOrders.filter(
-      (o) =>
-        (!o.destino_latitude || !o.destino_longitude) &&
-        o.entrega_endereco &&
-        o.entrega_endereco.trim().length > 5
-    );
+    const ordersNeedingGeocode = activeOrders
+      .filter((o) => {
+        if (attemptedGeocodeIdsRef.current.has(o.id)) return false;
+        const addr = (o.entrega_endereco || o.endereco_entrega || "").trim();
+        return (!o.destino_latitude || !o.destino_longitude) && addr.length > 5;
+      })
+      .sort((a, b) => {
+        const aHasRoute = a.rota_numero ? 0 : 1;
+        const bHasRoute = b.rota_numero ? 0 : 1;
+        return aHasRoute - bHasRoute;
+      });
 
     if (ordersNeedingGeocode.length === 0) return;
+
+    ordersNeedingGeocode.forEach((o) => attemptedGeocodeIdsRef.current.add(o.id));
 
     const processGeocoding = async () => {
       for (const order of ordersNeedingGeocode) {
         if (!isMounted) break;
+        const addr = (order.entrega_endereco || order.endereco_entrega || "").trim();
         try {
-          const coords = await geocodeAddressWithNominatim(order.entrega_endereco!);
+          const coords = await geocodeAddressWithNominatim(addr);
           if (coords && isMounted) {
             setActiveOrders((prev) =>
               prev.map((o) =>
@@ -127,7 +137,7 @@ export function DeliveryMonitoringTab({
                 destino_latitude: coords.latitude,
                 destino_longitude: coords.longitude,
                 geocoding_status: "geocodificado",
-                geocoding_address_cached: order.entrega_endereco,
+                geocoding_address_cached: addr,
               } as any)
               .eq("id", order.id)
               .catch(() => {});
