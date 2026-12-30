@@ -38,6 +38,7 @@ import { DeliveryPauseRouteModal } from "./DeliveryPauseRouteModal";
 import { DeliveryRetiraCompleteModal } from "./DeliveryRetiraCompleteModal";
 import { GroupOrdersModal } from "./GroupOrdersModal";
 import { DeliveryCompletedDetailsModal } from "../DeliveryCompletedDetailsModal";
+import { FinishedDeliveriesDashboard } from "./FinishedDeliveriesDashboard";
 import {
   assignOrderToRoute,
   assignDriverToRouteDb,
@@ -347,100 +348,13 @@ export function DeliveryRoutesBoard({
         </div>
       </div>
 
-      {/* VISÃO: FINALIZADAS (todas as O.S. com status_entrega = 'entregue') */}
+      {/* VISÃO: FINALIZADAS (Dashboard com horários, tempos de trajeto e detalhes) */}
       {showFinishedOnly ? (
-        <div className="flex-1 overflow-y-auto rounded-2xl border border-emerald-500/30 bg-emerald-950/5 p-3">
-          {finishedOrders.length === 0 ? (
-            <div className="h-full min-h-[260px] flex flex-col items-center justify-center text-center text-muted-foreground gap-2">
-              <CheckCircle2 className="h-10 w-10 text-emerald-500/40" />
-              <p className="text-sm font-semibold text-foreground">Nenhuma entrega finalizada encontrada</p>
-              <p className="text-xs text-muted-foreground">
-                Assim que uma O.S. for marcada como <strong>Entregue</strong>, ela aparecerá automaticamente aqui.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
-              {finishedOrders.map((ord) => {
-                const driverName = ord.entregador_id ? driverMap.get(ord.entregador_id) : null;
-                const finishedAt = ord.entregue_em || ord.updated_at;
-                let formattedDate = "—";
-                if (finishedAt) {
-                  try {
-                    formattedDate = format(new Date(finishedAt), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR });
-                  } catch {
-                    formattedDate = "—";
-                  }
-                }
-                return (
-                  <div
-                    key={ord.id}
-                    className="rounded-xl border border-emerald-500/30 bg-card/90 p-3 flex flex-col gap-2 shadow-2xs hover:border-emerald-500/50 transition-colors"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                        <span className="font-mono font-bold text-xs text-foreground">
-                          OS #{cleanOsNumber(ord.titulo)}
-                        </span>
-                        <Badge className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] px-1.5 py-0 font-bold">
-                          Entregue
-                        </Badge>
-                        {ord.rota_numero && (
-                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-semibold">
-                            {ord.rota_numero === "RETIRA" ? "RETIRA" : `Rota ${ord.rota_numero}`}
-                          </Badge>
-                        )}
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-6 px-2 text-[11px] gap-1 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10 shrink-0"
-                        onClick={() => setSelectedDeliveredOrder(ord)}
-                        title="Ver comprovante e detalhes da entrega"
-                      >
-                        <Eye className="h-3 w-3" />
-                        Ver
-                      </Button>
-                    </div>
-
-                    <div className="min-w-0">
-                      <div className="font-bold text-xs text-foreground truncate" title={ord.cliente}>
-                        {ord.cliente}
-                      </div>
-                      <div className="text-[11px] text-muted-foreground truncate" title={ord.descricao}>
-                        {ord.descricao || "—"}
-                      </div>
-                    </div>
-
-                    <div className="text-[10px] text-muted-foreground flex items-center gap-1 truncate">
-                      <MapPin className="h-3 w-3 shrink-0 text-muted-foreground/70" />
-                      <span className="truncate">
-                        {ord.entrega_endereco || ord.endereco_entrega || "Sem endereço cadastrado"}
-                      </span>
-                    </div>
-
-                    <div className="pt-2 border-t border-border/50 flex flex-col gap-1 text-[10px] text-muted-foreground">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="flex items-center gap-1 truncate">
-                          <User className="h-3 w-3 shrink-0" />
-                          Recebedor: <strong className="text-foreground">{ord.entregue_para || "—"}</strong>
-                        </span>
-                        {driverName && (
-                          <span className="truncate text-primary font-medium" title={`Entregador: ${driverName}`}>
-                            {driverName}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1 font-mono">
-                        <Clock className="h-3 w-3 shrink-0" />
-                        <span>{formattedDate}</span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <FinishedDeliveriesDashboard
+          orders={finishedOrders}
+          driverMap={driverMap}
+          onViewDetails={(ord) => setSelectedDeliveredOrder(ord)}
+        />
       ) : (
       /* CONTAINER DAS COLUNAS: HORIZONTAL SCROLL */
       <div className="flex-1 flex gap-3 overflow-x-auto pb-3 pt-1 scrollbar-light">
