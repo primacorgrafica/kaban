@@ -20,7 +20,22 @@ import {
   LayoutGrid,
   List,
   Hourglass,
+  Archive,
+  RotateCcw,
+  Trash2,
 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import { format, isSameDay, subDays, startOfDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { Order } from "@/types/order";
@@ -31,7 +46,10 @@ import { cn } from "@/lib/utils";
 interface FinishedDeliveriesDashboardProps {
   orders: Order[];
   driverMap: Map<string, string>;
+  mode?: "finalizadas" | "arquivadas";
   onViewDetails: (order: Order) => void;
+  onRefresh?: () => void;
+  onDeleteOrder?: (orderId: string) => Promise<void>;
 }
 
 type PeriodFilter = "today" | "7d" | "30d" | "all";
@@ -108,12 +126,83 @@ function getTotalTimeBadgeClass(minutes: number | null): string {
 export function FinishedDeliveriesDashboard({
   orders,
   driverMap,
+  mode = "finalizadas",
   onViewDetails,
+  onRefresh,
+  onDeleteOrder,
 }: FinishedDeliveriesDashboardProps) {
+  const isArchivedMode = mode === "arquivadas";
   const [period, setPeriod] = useState<PeriodFilter>("all");
   const [routeFilter, setRouteFilter] = useState<string>("all");
   const [driverFilter, setDriverFilter] = useState<string>("all");
   const [displayMode, setDisplayMode] = useState<"tabela" | "cards">("tabela");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
+  const [confirmDeleteAllOpen, setConfirmDeleteAllOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleToggleArchive = async (order: Order, archive: boolean) => {
+    setBusyId(order.id);
+    try {
+      const { error } = await supabase
+        .from("orders")
+        .update({ arquivado: archive, updated_at: new Date().toISOString() } as any)
+        .eq("id", order.id);
+
+      if (error) {
+        toast.error(`Erro ao ${archive ? "arquivar" : "restaurar"}: ${error.message}`);
+        return;
+      }
+
+      toast.success(
+        archive
+          ? `O.S. #${cleanOsNumber(order.titulo)} movida para Arquivadas.`
+          : `O.S. #${cleanOsNumber(order.titulo)} restaurada para Finalizadas.`
+      );
+      onRefresh?.();
+    } catch (err: any) {
+      toast.error(err?.message || "Erro ao atualizar entrega.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleConfirmDeleteOne = async () => {
+    if (!orderToDelete) return;
+    setDeleting(true);
+    try {
+      if (onDeleteOrder) {
+        await onDeleteOrder(orderToDelete.id);
+      } else {
+        const { error } = await supabase.from("orders").delete().eq("id", orderToDelete.id);
+        if (error) throw error;
+        toast.success(`O.S. #${cleanOsNumber(orderToDelete.titulo)} excluída.`);
+      }
+      setOrderToDelete(null);
+      onRefresh?.();
+    } catch (err: any) {
+      toast.error(`Erro ao excluir entrega: ${err?.message || err}`);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleConfirmDeleteAll = async () => {
+    if (enrichedRows.length === 0) return;
+    setDeleting(true);
+    try {
+      const ids = enrichedRows.map((r) => r.order.id);
+      const { error } = await supabase.from("orders").delete().in("id", ids);
+      if (error) throw error;
+      toast.success(`${ids.length} entrega(s) arquivada(s) excluída(s) permanentemente.`);
+      setConfirmDeleteAllOpen(false);
+      onRefresh?.();
+    } catch (err: any) {
+      toast.error(`Erro ao excluir todas: ${err?.message || err}`);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const now = useMemo(() => new Date(), [orders]);
 
@@ -353,38 +442,64 @@ export function FinishedDeliveriesDashboard({
           )}
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg bg-card border border-border p-0.5 self-end sm:self-auto">
-          <Button
-            size="sm"
-            variant={displayMode === "tabela" ? "secondary" : "ghost"}
-            className="h-6 px-2 text-[11px] gap-1"
-            onClick={() => setDisplayMode("tabela")}
-          >
-            <List className="h-3 w-3" />
-            Tabela
-          </Button>
-          <Button
-            size="sm"
-            variant={displayMode === "cards" ? "secondary" : "ghost"}
-            className="h-6 px-2 text-[11px] gap-1"
-            onClick={() => setDisplayMode("cards")}
-          >
-            <LayoutGrid className="h-3 w-3" />
-            Cards
-          </Button>
+        <div className="flex items-center gap-2 self-end sm:self-auto">
+          {isArchivedMode && enrichedRows.length > 0 && (
+            <Button
+              size="sm"
+              variant="destructive"
+              className="h-7 px-2.5 text-[11px] gap-1 font-semibold cursor-pointer"
+              onClick={() => setConfirmDeleteAllOpen(true)}
+              disabled={deleting}
+              title="Excluir permanentemente todas as entregas arquivadas exibidas"
+            >
+              <Trash2 className="h-3 w-3" />
+              Excluir Todas ({enrichedRows.length})
+            </Button>
+          )}
+          <div className="flex items-center gap-1 rounded-lg bg-card border border-border p-0.5">
+            <Button
+              size="sm"
+              variant={displayMode === "tabela" ? "secondary" : "ghost"}
+              className="h-6 px-2 text-[11px] gap-1"
+              onClick={() => setDisplayMode("tabela")}
+            >
+              <List className="h-3 w-3" />
+              Tabela
+            </Button>
+            <Button
+              size="sm"
+              variant={displayMode === "cards" ? "secondary" : "ghost"}
+              className="h-6 px-2 text-[11px] gap-1"
+              onClick={() => setDisplayMode("cards")}
+            >
+              <LayoutGrid className="h-3 w-3" />
+              Cards
+            </Button>
+          </div>
         </div>
       </div>
 
       {/* 3. CONTEÚDO: TABELA OU CARDS */}
-      <div className="flex-1 overflow-auto rounded-2xl border border-emerald-500/30 bg-card/60 min-h-0">
+      <div className={cn(
+        "flex-1 overflow-auto rounded-2xl border bg-card/60 min-h-0",
+        isArchivedMode ? "border-amber-500/30" : "border-emerald-500/30"
+      )}>
         {enrichedRows.length === 0 ? (
           <div className="h-full min-h-[240px] flex flex-col items-center justify-center text-center text-muted-foreground gap-2 p-6">
-            <CheckCircle2 className="h-10 w-10 text-emerald-500/40" />
+            {isArchivedMode ? (
+              <Archive className="h-10 w-10 text-amber-500/40" />
+            ) : (
+              <CheckCircle2 className="h-10 w-10 text-emerald-500/40" />
+            )}
             <p className="text-sm font-semibold text-foreground">
-              Nenhuma entrega finalizada para os filtros selecionados
+              {isArchivedMode
+                ? "Nenhuma entrega arquivada encontrada"
+                : "Nenhuma entrega finalizada para os filtros selecionados"}
             </p>
             <p className="text-xs text-muted-foreground">
-              Assim que uma O.S. for marcada como <strong>Entregue</strong>, ela aparece aqui automaticamente com os horários e tempos de trajeto.
+              {isArchivedMode
+                ? "Use o botão Arquivar em uma entrega finalizada para movê-la para cá."
+                : "Assim que uma O.S. for marcada como Entregue, ela aparece aqui automaticamente com os horários e tempos de trajeto."}
             </p>
           </div>
         ) : displayMode === "tabela" ? (
@@ -505,16 +620,53 @@ export function FinishedDeliveriesDashboard({
                     </td>
 
                     <td className="py-2 px-2.5 text-center whitespace-nowrap">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-2 text-[11px] gap-1 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10"
-                        onClick={() => onViewDetails(order)}
-                        title="Ver comprovante e detalhes"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        Ver
-                      </Button>
+                      <div className="inline-flex items-center gap-0.5">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 px-2 text-[11px] gap-1 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10"
+                          onClick={() => onViewDetails(order)}
+                          title="Ver comprovante e detalhes"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          Ver
+                        </Button>
+                        {isArchivedMode ? (
+                          <>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7 text-muted-foreground hover:text-emerald-400 hover:bg-emerald-500/10"
+                              onClick={() => void handleToggleArchive(order, false)}
+                              disabled={busyId === order.id}
+                              title="Restaurar para Finalizadas"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7 text-muted-foreground hover:text-red-500 hover:bg-red-500/15"
+                              onClick={() => setOrderToDelete(order)}
+                              disabled={deleting}
+                              title="Excluir entrega permanentemente"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-7 w-7 text-muted-foreground hover:text-amber-400 hover:bg-amber-500/10"
+                            onClick={() => void handleToggleArchive(order, true)}
+                            disabled={busyId === order.id}
+                            title="Arquivar entrega"
+                          >
+                            <Archive className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -547,15 +699,52 @@ export function FinishedDeliveriesDashboard({
                         </Badge>
                       )}
                     </div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 px-2 text-[11px] gap-1 text-emerald-400 hover:bg-emerald-500/10 shrink-0"
-                      onClick={() => onViewDetails(order)}
-                    >
-                      <Eye className="h-3 w-3" />
-                      Ver
-                    </Button>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-2 text-[11px] gap-1 text-emerald-400 hover:bg-emerald-500/10 shrink-0"
+                        onClick={() => onViewDetails(order)}
+                      >
+                        <Eye className="h-3 w-3" />
+                        Ver
+                      </Button>
+                      {isArchivedMode ? (
+                        <>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-6 w-6 text-muted-foreground hover:text-emerald-400 hover:bg-emerald-500/10"
+                            onClick={() => void handleToggleArchive(order, false)}
+                            disabled={busyId === order.id}
+                            title="Restaurar para Finalizadas"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-6 w-6 text-muted-foreground hover:text-red-500 hover:bg-red-500/15"
+                            onClick={() => setOrderToDelete(order)}
+                            disabled={deleting}
+                            title="Excluir entrega permanentemente"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-6 w-6 text-muted-foreground hover:text-amber-400 hover:bg-amber-500/10"
+                          onClick={() => void handleToggleArchive(order, true)}
+                          disabled={busyId === order.id}
+                          title="Arquivar entrega"
+                        >
+                          <Archive className="h-3 w-3" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
 
                   <div>
@@ -611,6 +800,72 @@ export function FinishedDeliveriesDashboard({
           </div>
         )}
       </div>
+
+      {/* Confirmação de exclusão individual */}
+      <AlertDialog
+        open={Boolean(orderToDelete)}
+        onOpenChange={(open) => !open && setOrderToDelete(null)}
+      >
+        <AlertDialogContent className="bg-card border-border shadow-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-base font-bold text-foreground">
+              <Trash2 className="h-4 w-4 text-red-500" />
+              Excluir Entrega Arquivada?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-muted-foreground">
+              Tem certeza que deseja excluir permanentemente a O.S.{" "}
+              <strong className="text-foreground">
+                #{cleanOsNumber(orderToDelete?.titulo)}
+              </strong>{" "}
+              ({orderToDelete?.cliente})? Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="text-xs" disabled={deleting}>
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDeleteOne}
+              disabled={deleting}
+              className="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold"
+            >
+              {deleting ? "Excluindo..." : "Sim, Excluir"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Confirmação de exclusão em massa */}
+      <AlertDialog
+        open={confirmDeleteAllOpen}
+        onOpenChange={(open) => !open && setConfirmDeleteAllOpen(false)}
+      >
+        <AlertDialogContent className="bg-card border-border shadow-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-base font-bold text-foreground">
+              <Trash2 className="h-4 w-4 text-red-500" />
+              Excluir Todas as Entregas Arquivadas?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs text-muted-foreground">
+              Tem certeza que deseja excluir permanentemente todas as{" "}
+              <strong className="text-foreground">{enrichedRows.length}</strong>{" "}
+              entrega(s) arquivada(s) exibida(s)? Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="text-xs" disabled={deleting}>
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDeleteAll}
+              disabled={deleting}
+              className="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold"
+            >
+              {deleting ? "Excluindo..." : `Sim, Excluir Todas (${enrichedRows.length})`}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

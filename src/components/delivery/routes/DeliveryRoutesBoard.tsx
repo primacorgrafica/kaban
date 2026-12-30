@@ -26,6 +26,7 @@ import {
   MapPin,
   Clock,
   User,
+  Archive,
 } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -57,9 +58,11 @@ import { cleanOsNumber } from "@/components/ProductionCard";
 
 interface DeliveryRoutesBoardProps {
   orders: Order[];
+  archivedOrders?: Order[];
   entregadores: Entregador[];
   driverMap: Map<string, string>;
   onRefresh: () => void;
+  onDeleteOrder?: (orderId: string) => Promise<void>;
   onOpenDriverManagement: () => void;
   showFinishedOnly?: boolean;
   onOpenFinished?: () => void;
@@ -68,15 +71,18 @@ interface DeliveryRoutesBoardProps {
 
 export function DeliveryRoutesBoard({
   orders,
+  archivedOrders = [],
   entregadores,
   driverMap,
   onRefresh,
+  onDeleteOrder,
   onOpenDriverManagement,
   showFinishedOnly = false,
   onOpenFinished,
   onExitFinished,
 }: DeliveryRoutesBoardProps) {
   const [search, setSearch] = useState("");
+  const [showArchivedInFinished, setShowArchivedInFinished] = useState(false);
   const [selectedRouteForPause, setSelectedRouteForPause] = useState<RotaId | null>(null);
   const [retiraOrderToComplete, setRetiraOrderToComplete] = useState<Order | null>(null);
   const [baseOrderForGrouping, setBaseOrderForGrouping] = useState<Order | null>(null);
@@ -113,6 +119,21 @@ export function DeliveryRoutesBoard({
         return db - da;
       });
   }, [activeOrders]);
+
+  const filteredArchivedOrders = useMemo(() => {
+    if (!search.trim()) return archivedOrders;
+    const q = search.toLowerCase();
+    return archivedOrders.filter((o) => {
+      const driverName = o.entregador_id ? driverMap.get(o.entregador_id) || "" : "";
+      return (
+        o.titulo.toLowerCase().includes(q) ||
+        o.cliente.toLowerCase().includes(q) ||
+        o.descricao.toLowerCase().includes(q) ||
+        (o.entrega_endereco || "").toLowerCase().includes(q) ||
+        driverName.toLowerCase().includes(q)
+      );
+    });
+  }, [archivedOrders, search, driverMap]);
 
   // Separação por rota (apenas O.S. ainda não entregues)
   const ordersByRoute = useMemo(() => {
@@ -283,10 +304,17 @@ export function DeliveryRoutesBoard({
 
           <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
             {showFinishedOnly ? (
-              <span className="flex items-center gap-1.5 text-emerald-400 font-semibold">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                {finishedOrders.length} entrega(s) finalizada(s)
-              </span>
+              showArchivedInFinished ? (
+                <span className="flex items-center gap-1.5 text-amber-400 font-semibold">
+                  <Archive className="h-3.5 w-3.5" />
+                  {filteredArchivedOrders.length} entrega(s) arquivada(s)
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5 text-emerald-400 font-semibold">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {finishedOrders.length} entrega(s) finalizada(s)
+                </span>
+              )
             ) : (
               <>
                 <span className="flex items-center gap-1">
@@ -313,13 +341,32 @@ export function DeliveryRoutesBoard({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {showFinishedOnly && (
+            <Button
+              size="sm"
+              variant={showArchivedInFinished ? "secondary" : "outline"}
+              className={`h-8 text-xs gap-1.5 px-3.5 font-bold uppercase tracking-wide cursor-pointer ${
+                showArchivedInFinished
+                  ? "bg-amber-500/20 text-amber-400 border-amber-500/50"
+                  : "hover:border-amber-500/40 hover:text-amber-400"
+              }`}
+              onClick={() => setShowArchivedInFinished((prev) => !prev)}
+              title="Visualizar entregas arquivadas (com opção de excluir uma ou todas)"
+            >
+              <Archive className="h-3.5 w-3.5" />
+              ARQUIVADAS ({filteredArchivedOrders.length})
+            </Button>
+          )}
           {showFinishedOnly && onExitFinished && (
             <Button
               size="sm"
               variant="outline"
               className="h-8 text-xs gap-1.5"
-              onClick={onExitFinished}
+              onClick={() => {
+                setShowArchivedInFinished(false);
+                onExitFinished();
+              }}
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Voltar às Rotas
@@ -348,12 +395,15 @@ export function DeliveryRoutesBoard({
         </div>
       </div>
 
-      {/* VISÃO: FINALIZADAS (Dashboard com horários, tempos de trajeto e detalhes) */}
+      {/* VISÃO: FINALIZADAS / ARQUIVADAS (Dashboard com horários, tempos de trajeto e exclusão em arquivadas) */}
       {showFinishedOnly ? (
         <FinishedDeliveriesDashboard
-          orders={finishedOrders}
+          orders={showArchivedInFinished ? filteredArchivedOrders : finishedOrders}
           driverMap={driverMap}
+          mode={showArchivedInFinished ? "arquivadas" : "finalizadas"}
           onViewDetails={(ord) => setSelectedDeliveredOrder(ord)}
+          onRefresh={onRefresh}
+          onDeleteOrder={onDeleteOrder}
         />
       ) : (
       /* CONTAINER DAS COLUNAS: HORIZONTAL SCROLL */

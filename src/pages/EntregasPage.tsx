@@ -112,6 +112,7 @@ export default function EntregasPage() {
   const { activeOrders, archivedOrders, loading: ordersLoading, deleteOrder } = useOrders();
 
   const [allOrders, setAllOrders] = useState<Order[]>([]);
+  const [archivedDeliveredOrders, setArchivedDeliveredOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDates, setSelectedDates] = useState<Set<string>>(new Set());
@@ -177,29 +178,38 @@ export default function EntregasPage() {
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase
-      .from("orders")
-      .select("*")
-      .eq("arquivado", false)
-      .order("updated_at", { ascending: false });
+    const [activeRes, archivedRes] = await Promise.all([
+      supabase
+        .from("orders")
+        .select("*")
+        .eq("arquivado", false)
+        .order("updated_at", { ascending: false }),
+      supabase
+        .from("orders")
+        .select("*")
+        .eq("arquivado", true)
+        .eq("status_entrega", "entregue")
+        .order("entregue_em", { ascending: false, nullsFirst: false }),
+    ]);
 
-    if (data) {
-      // Filtra ordens de outros tipos/sub-ordens (M, C, NC, faturamento, sub-ordens)
-      const filtered = (data as unknown as Order[]).filter((order) => {
-        const o = order as any;
-        if (o.om_numero) return false;
-        if (o.oc_numero) return false;
-        if (o.nc_numero) return false;
-        if (order.setor === "faturamento") return false;
-        if (order.setor === "qualidade" || order.setor === "ctp" || order.setor === "digital") return false;
+    const filterDeliveryOrder = (order: Order) => {
+      const o = order as any;
+      if (o.om_numero) return false;
+      if (o.oc_numero) return false;
+      if (o.nc_numero) return false;
+      if (order.setor === "faturamento") return false;
+      if (order.setor === "qualidade" || order.setor === "ctp" || order.setor === "digital") return false;
 
-        // Provas agora possuem menu e fluxo próprios (Gestão de Provas) — não misturar com serviços prontos
-        if (isProofDeliveryOrder(order)) return false;
+      // Provas agora possuem menu e fluxo próprios (Gestão de Provas) — não misturar com serviços prontos
+      if (isProofDeliveryOrder(order)) return false;
 
-        // Se for cópia interna de expedição, não exibe duplicada
-        if (order.parent_order_id && order.setor === "expedicao") return false;
-        return true;
-      });
+      // Se for cópia interna de expedição, não exibe duplicada
+      if (order.parent_order_id && order.setor === "expedicao") return false;
+      return true;
+    };
+
+    if (activeRes.data) {
+      const filtered = (activeRes.data as unknown as Order[]).filter(filterDeliveryOrder);
 
       // Auto-detecção de região caso a ordem ainda não possua
       if (activeLocalidades.length > 0) {
@@ -226,6 +236,11 @@ export default function EntregasPage() {
 
       setAllOrders(filtered);
     }
+
+    if (archivedRes.data) {
+      setArchivedDeliveredOrders((archivedRes.data as unknown as Order[]).filter(filterDeliveryOrder));
+    }
+
     setLoading(false);
   }, [activeLocalidades]);
 
@@ -932,9 +947,11 @@ export default function EntregasPage() {
           <div className="flex-1 min-h-[500px] sm:min-h-[600px] h-[calc(100vh-175px)]">
             <DeliveryRoutesBoard
               orders={allOrders}
+              archivedOrders={archivedDeliveredOrders}
               entregadores={entregadores}
               driverMap={driverMap}
               onRefresh={fetchOrders}
+              onDeleteOrder={deleteOrder}
               onOpenDriverManagement={() => setDriverManagementOpen(true)}
               showFinishedOnly={showFinishedRoutes}
               onOpenFinished={() => setShowFinishedRoutes(true)}
