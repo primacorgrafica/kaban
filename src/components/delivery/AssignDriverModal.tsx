@@ -7,7 +7,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { getEntregadoresList, assignDriverToOrder, updateDeliveryVehicleType } from "@/lib/deliveryService";
 import {
-  formatDriverVehiclesBadgesText,
   parseDriverVehicles,
   formatSingleVehicleLabel,
   getVehicleOptionKey,
@@ -211,17 +210,14 @@ export function AssignDriverModal({ order, open, onOpenChange, onSuccess }: Assi
                 <SelectItem value="none" className="text-muted-foreground">
                   (Nenhum / Desatribuído)
                 </SelectItem>
-                {entregadores.map((d) => {
-                  const vehSummary = formatDriverVehiclesBadgesText(d);
-                  return (
-                    <SelectItem
-                      key={d.id}
-                      value={d.user_id || d.id}
-                    >
-                      {d.nome_completo}{d.sobrenome ? ` ${d.sobrenome}` : ""}{vehSummary ? ` (${vehSummary})` : ""}
-                    </SelectItem>
-                  );
-                })}
+                {entregadores.map((d) => (
+                  <SelectItem
+                    key={d.id}
+                    value={d.user_id || d.id}
+                  >
+                    {d.nome_completo}{d.sobrenome ? ` ${d.sobrenome}` : ""}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
             {entregadores.length === 0 && !loading && (

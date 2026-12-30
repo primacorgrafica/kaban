@@ -25,7 +25,6 @@ import {
 } from "./DeliveryStopCard";
 import {
   MOTIVOS_PAUSA_CONFIG,
-  formatDriverVehiclesBadgesText,
   parseDriverVehicles,
   formatSingleVehicleLabel,
   getVehicleOptionKey,
@@ -254,7 +253,6 @@ export function DeliveryRouteColumn({
                   .filter((e) => e.ativo)
                   .map((e) => {
                     const driverKey = e.user_id || e.id;
-                    const vehSummary = formatDriverVehiclesBadgesText(e);
                     return (
                       <SelectItem key={e.id} value={driverKey}>
                         <span className="flex items-center gap-1.5 text-xs">
@@ -264,11 +262,6 @@ export function DeliveryRouteColumn({
                           {!e.user_id && (
                             <span className="text-[10px] text-amber-500 font-semibold">
                               (sem login)
-                            </span>
-                          )}
-                          {vehSummary && (
-                            <span className="text-[10px] text-muted-foreground">
-                              ({vehSummary})
                             </span>
                           )}
                         </span>
