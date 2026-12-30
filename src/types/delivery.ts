@@ -134,6 +134,17 @@ export function formatDriverVehiclesBadgesText(driver?: {
   return parts.join(" • ");
 }
 
+export function formatSingleVehicleLabel(v: DriverVehicleItem): string {
+  const info = DRIVER_VEHICLE_TYPES.find((t) => t.id === v.tipo);
+  const name = (v.modelo || "").trim() || info?.label || v.tipo;
+  const plate = (v.placa || "").trim();
+  return `${info?.emoji || "🚚"} ${name}${plate ? ` • ${plate}` : ""}`;
+}
+
+export function getVehicleOptionKey(v: DriverVehicleItem, index: number): string {
+  return `${index}:${v.tipo}:${(v.placa || "").trim()}:${(v.modelo || "").trim()}`;
+}
+
 export const EXPEDICAO_AREAS = [
   { id: "gestao_entregas", label: "Gestão de Entregas", path: "/entregas" },
   { id: "rotas", label: "Rotas", path: "/expedicao/rotas" },

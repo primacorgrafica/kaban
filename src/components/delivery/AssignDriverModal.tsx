@@ -5,8 +5,16 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { getEntregadoresList, assignDriverToOrder } from "@/lib/deliveryService";
-import { formatDriverVehiclesBadgesText, type Entregador, type DeliveryStatus } from "@/types/delivery";
+import { getEntregadoresList, assignDriverToOrder, updateDeliveryVehicleType } from "@/lib/deliveryService";
+import {
+  formatDriverVehiclesBadgesText,
+  parseDriverVehicles,
+  formatSingleVehicleLabel,
+  getVehicleOptionKey,
+  getPrimaryDbCategoria,
+  type Entregador,
+  type DeliveryStatus,
+} from "@/types/delivery";
 import type { Order } from "@/types/order";
 import { Bike, UserX, AlertCircle } from "lucide-react";
 import { DeliveryCompletedDetailsModal } from "./DeliveryCompletedDetailsModal";
@@ -24,13 +32,20 @@ export function AssignDriverModal({ order, open, onOpenChange, onSuccess }: Assi
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [selectedDriverId, setSelectedDriverId] = useState<string>("none");
+  const [selectedVehicleKey, setSelectedVehicleKey] = useState<string>("");
   const [ordemParada, setOrdemParada] = useState<string>("");
+
+  const selectedDriverObj = entregadores.find(
+    (d) => d.user_id === selectedDriverId || d.id === selectedDriverId
+  );
+  const selectedDriverVehicles = selectedDriverObj ? parseDriverVehicles(selectedDriverObj) : [];
 
   useEffect(() => {
     if (!open) return;
 
     // Sincroniza estado inicial com a ordem
     setSelectedDriverId(order?.entregador_id || "none");
+    setSelectedVehicleKey("");
     setOrdemParada(order?.ordem_parada ? String(order.ordem_parada) : "");
 
     const loadDrivers = async () => {
@@ -53,6 +68,26 @@ export function AssignDriverModal({ order, open, onOpenChange, onSuccess }: Assi
 
     void loadDrivers();
   }, [open, order]);
+
+  // Pré-seleciona automaticamente o veículo compatível (ou o primeiro) ao trocar de entregador
+  useEffect(() => {
+    if (selectedDriverId === "none" || selectedDriverVehicles.length === 0) {
+      setSelectedVehicleKey("");
+      return;
+    }
+    const stillValid = selectedDriverVehicles.some(
+      (v, idx) => getVehicleOptionKey(v, idx) === selectedVehicleKey
+    );
+    if (!stillValid) {
+      const preferredIdx = order?.tipo_veiculo_entrega
+        ? selectedDriverVehicles.findIndex(
+            (v) => getPrimaryDbCategoria([v]) === order.tipo_veiculo_entrega
+          )
+        : 0;
+      const idx = preferredIdx >= 0 ? preferredIdx : 0;
+      setSelectedVehicleKey(getVehicleOptionKey(selectedDriverVehicles[idx], idx));
+    }
+  }, [selectedDriverId, selectedDriverVehicles, selectedVehicleKey, order?.tipo_veiculo_entrega]);
 
   if (!order) return null;
 
@@ -92,6 +127,18 @@ export function AssignDriverModal({ order, open, onOpenChange, onSuccess }: Assi
 
     setSubmitting(true);
     const res = await assignDriverToOrder(order.id, newDriverId, paradaNum);
+
+    if (res.success && newDriverId && selectedDriverVehicles.length > 0) {
+      const chosenIdx = selectedDriverVehicles.findIndex(
+        (v, idx) => getVehicleOptionKey(v, idx) === selectedVehicleKey
+      );
+      const chosenVehicle = selectedDriverVehicles[chosenIdx >= 0 ? chosenIdx : 0];
+      if (chosenVehicle) {
+        const dbCat = getPrimaryDbCategoria([chosenVehicle]);
+        await updateDeliveryVehicleType(order.id, dbCat);
+      }
+    }
+
     setSubmitting(false);
 
     if (res.success) {
@@ -188,6 +235,34 @@ export function AssignDriverModal({ order, open, onOpenChange, onSuccess }: Assi
               </p>
             )}
           </div>
+
+          {/* Seleção do Veículo do Entregador */}
+          {selectedDriverId !== "none" && selectedDriverVehicles.length > 0 && (
+            <div className="space-y-1.5">
+              <Label htmlFor="veiculo-select" className="text-xs font-medium">
+                Veículo que será utilizado
+              </Label>
+              <Select
+                value={selectedVehicleKey}
+                onValueChange={setSelectedVehicleKey}
+                disabled={submitting || isDelivered}
+              >
+                <SelectTrigger id="veiculo-select" className="bg-background">
+                  <SelectValue placeholder="Selecione o veículo..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {selectedDriverVehicles.map((v, idx) => {
+                    const key = getVehicleOptionKey(v, idx);
+                    return (
+                      <SelectItem key={key} value={key}>
+                        {formatSingleVehicleLabel(v)}
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           {/* Ordem da parada */}
           <div className="space-y-1.5">

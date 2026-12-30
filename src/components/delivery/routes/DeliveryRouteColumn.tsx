@@ -26,6 +26,11 @@ import {
 import {
   MOTIVOS_PAUSA_CONFIG,
   formatDriverVehiclesBadgesText,
+  parseDriverVehicles,
+  formatSingleVehicleLabel,
+  getVehicleOptionKey,
+  getPrimaryDbCategoria,
+  type DriverVehicleItem,
   type RotaId,
   type Entregador,
   type MotivoPausaRota,
@@ -39,6 +44,8 @@ interface DeliveryRouteColumnProps {
   driverMap: Map<string, string>;
   onRefresh: () => void;
   onAssignDriverToRoute: (rotaId: RotaId, driverId: string | null) => void;
+  onSelectRouteVehicle?: (rotaId: RotaId, vehicle: DriverVehicleItem, vehicleKey: string) => void;
+  selectedVehicleKey?: string;
   onPauseRoute: (rotaId: RotaId) => void;
   onMoveUp: (stop: DeliveryStopGroup) => void;
   onMoveDown: (stop: DeliveryStopGroup) => void;
@@ -57,6 +64,8 @@ export function DeliveryRouteColumn({
   driverMap,
   onRefresh,
   onAssignDriverToRoute,
+  onSelectRouteVehicle,
+  selectedVehicleKey,
   onPauseRoute,
   onMoveUp,
   onMoveDown,
@@ -96,6 +105,32 @@ export function DeliveryRouteColumn({
 
     return "none";
   }, [entregadores, orders, rotaId]);
+
+  const currentDriverObj = useMemo(() => {
+    if (currentDriverId === "none") return null;
+    return entregadores.find((e) => e.user_id === currentDriverId || e.id === currentDriverId) || null;
+  }, [entregadores, currentDriverId]);
+
+  const currentDriverVehicles = useMemo(
+    () => (currentDriverObj ? parseDriverVehicles(currentDriverObj) : []),
+    [currentDriverObj]
+  );
+
+  const effectiveVehicleKey = useMemo(() => {
+    if (currentDriverVehicles.length === 0) return "";
+    if (
+      selectedVehicleKey &&
+      currentDriverVehicles.some((v, idx) => getVehicleOptionKey(v, idx) === selectedVehicleKey)
+    ) {
+      return selectedVehicleKey;
+    }
+    const orderCat = orders.find((o) => o.tipo_veiculo_entrega)?.tipo_veiculo_entrega;
+    const matchIdx = orderCat
+      ? currentDriverVehicles.findIndex((v) => getPrimaryDbCategoria([v]) === orderCat)
+      : 0;
+    const idx = matchIdx >= 0 ? matchIdx : 0;
+    return getVehicleOptionKey(currentDriverVehicles[idx], idx);
+  }, [currentDriverVehicles, selectedVehicleKey, orders]);
 
   // Agrupa ordens em paradas (pelo parada_agrupada_id)
   const stops: DeliveryStopGroup[] = useMemo(() => {
@@ -198,7 +233,7 @@ export function DeliveryRouteColumn({
 
         {/* Seletor do Entregador Responsável da Rota (oculto para RETIRA) */}
         {!isRetira && (
-          <div className="flex items-center gap-1.5 text-xs">
+          <div className="flex flex-col gap-1.5 text-xs">
             <Select
               value={currentDriverId}
               onValueChange={(val) => {
@@ -242,6 +277,35 @@ export function DeliveryRouteColumn({
                   })}
               </SelectContent>
             </Select>
+
+            {/* Seletor de QUAL veículo o motorista vai usar nesta rota */}
+            {currentDriverObj && currentDriverVehicles.length > 0 && (
+              <Select
+                value={effectiveVehicleKey}
+                onValueChange={(val) => {
+                  const foundIdx = currentDriverVehicles.findIndex(
+                    (v, idx) => getVehicleOptionKey(v, idx) === val
+                  );
+                  if (foundIdx >= 0) {
+                    onSelectRouteVehicle?.(rotaId, currentDriverVehicles[foundIdx], val);
+                  }
+                }}
+              >
+                <SelectTrigger className="h-6 text-[11px] bg-background/70 border-border/70">
+                  <SelectValue placeholder="Selecionar veículo..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {currentDriverVehicles.map((v, idx) => {
+                    const key = getVehicleOptionKey(v, idx);
+                    return (
+                      <SelectItem key={key} value={key} className="text-xs">
+                        {formatSingleVehicleLabel(v)}
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+            )}
           </div>
         )}
 

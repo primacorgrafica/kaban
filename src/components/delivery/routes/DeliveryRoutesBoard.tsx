@@ -49,10 +49,14 @@ import {
 } from "@/lib/deliveryService";
 import {
   ROTAS_DISPONIVEIS,
+  getPrimaryDbCategoria,
+  formatSingleVehicleLabel,
+  type DriverVehicleItem,
   type RotaId,
   type Entregador,
   type MotivoPausaRota,
 } from "@/types/delivery";
+import { supabase } from "@/integrations/supabase/client";
 import type { Order } from "@/types/order";
 import { cleanOsNumber } from "@/components/ProductionCard";
 
@@ -83,6 +87,14 @@ export function DeliveryRoutesBoard({
 }: DeliveryRoutesBoardProps) {
   const [search, setSearch] = useState("");
   const [showArchivedInFinished, setShowArchivedInFinished] = useState(false);
+  const [routeVehicleMap, setRouteVehicleMap] = useState<Record<string, string>>(() => {
+    try {
+      const saved = localStorage.getItem("kaban_route_selected_vehicle_v1");
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
   const [selectedRouteForPause, setSelectedRouteForPause] = useState<RotaId | null>(null);
   const [retiraOrderToComplete, setRetiraOrderToComplete] = useState<Order | null>(null);
   const [baseOrderForGrouping, setBaseOrderForGrouping] = useState<Order | null>(null);
@@ -279,6 +291,47 @@ export function DeliveryRoutesBoard({
       );
     }
     onRefresh();
+  };
+
+  // Manipulador para definir QUAL veículo o motorista vai usar na rota
+  const handleSelectRouteVehicle = async (
+    rotaId: RotaId,
+    vehicle: DriverVehicleItem,
+    vehicleKey: string
+  ) => {
+    setRouteVehicleMap((prev) => {
+      const next = { ...prev, [rotaId]: vehicleKey };
+      try {
+        localStorage.setItem("kaban_route_selected_vehicle_v1", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+
+    const routeOrders = ordersByRoute.get(rotaId) || [];
+    const activeRouteOrders = routeOrders.filter((o) => o.status_entrega !== "entregue");
+    const dbCategoria = getPrimaryDbCategoria([vehicle]);
+
+    if (activeRouteOrders.length > 0) {
+      const { error } = await (supabase.from("orders") as any)
+        .update({
+          tipo_veiculo_entrega: dbCategoria,
+          updated_at: new Date().toISOString(),
+        })
+        .in(
+          "id",
+          activeRouteOrders.map((o) => o.id)
+        );
+
+      if (error) {
+        toast.error(`Erro ao atualizar veículo da Rota ${rotaId}: ${error.message}`);
+        return;
+      }
+      onRefresh();
+    }
+
+    toast.success(`Veículo da Rota ${rotaId}: ${formatSingleVehicleLabel(vehicle)}`);
   };
 
   // Detalhes da rota selecionada para pausa
@@ -517,6 +570,8 @@ export function DeliveryRoutesBoard({
             driverMap={driverMap}
             onRefresh={onRefresh}
             onAssignDriverToRoute={handleAssignDriverToRoute}
+            onSelectRouteVehicle={handleSelectRouteVehicle}
+            selectedVehicleKey={routeVehicleMap[r.id]}
             onPauseRoute={(id) => setSelectedRouteForPause(id)}
             onMoveUp={(stop) => handleReorder(r.id, stop, "up")}
             onMoveDown={(stop) => handleReorder(r.id, stop, "down")}
