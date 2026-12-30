@@ -321,6 +321,7 @@ export function DeliveryMonitoringTab({
             activeOrders={activeOrders}
             selectedDriverId={selectedDriverId}
             activeRoute={activeRoute}
+            nowMs={nowTick}
             onSelectDriver={handleSelectDriver}
           />
         </div>

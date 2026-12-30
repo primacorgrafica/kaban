@@ -2,14 +2,16 @@ import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { createDriverLeafletIcon, createCustomerLeafletIcon } from "./DeliveryMapMarkers";
-import type { Entregador, OsrmRouteResult } from "@/types/delivery";
+import { getEffectiveDriverStatus, type Entregador, type OsrmRouteResult } from "@/types/delivery";
 import type { Order } from "@/types/order";
+import { cleanOsNumber } from "@/components/ProductionCard";
 
 interface DeliveryMapLeafletProps {
   drivers: Entregador[];
   activeOrders: Order[];
   selectedDriverId: string | null;
   activeRoute: OsrmRouteResult | null;
+  nowMs?: number;
   onSelectDriver: (driverId: string) => void;
 }
 
@@ -18,6 +20,7 @@ export function DeliveryMapLeaflet({
   activeOrders,
   selectedDriverId,
   activeRoute,
+  nowMs,
   onSelectDriver,
 }: DeliveryMapLeafletProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -25,6 +28,7 @@ export function DeliveryMapLeaflet({
   const driverMarkersRef = useRef<Map<string, L.Marker>>(new Map());
   const customerMarkersRef = useRef<Map<string, L.Marker>>(new Map());
   const routePolylineRef = useRef<L.Polyline | null>(null);
+  const hasFittedDriversRef = useRef(false);
 
   // 1. Inicialização do Mapa Leaflet
   useEffect(() => {
@@ -59,29 +63,60 @@ export function DeliveryMapLeaflet({
 
     const currentMarkers = driverMarkersRef.current;
     const activeDriverIds = new Set<string>();
+    const driverCoordsList: L.LatLngExpression[] = [];
 
     drivers.forEach((driver) => {
-      if (driver.latitude && driver.longitude) {
+      const lat = Number(driver.latitude);
+      const lng = Number(driver.longitude);
+      if (
+        driver.latitude !== null &&
+        driver.latitude !== undefined &&
+        driver.longitude !== null &&
+        driver.longitude !== undefined &&
+        Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        lat !== 0 &&
+        lng !== 0
+      ) {
         activeDriverIds.add(driver.id);
-        const latLng: L.LatLngExpression = [driver.latitude, driver.longitude];
-        const icon = createDriverLeafletIcon(driver.nome_completo, driver.status || "disponivel");
+        const latLng: L.LatLngExpression = [lat, lng];
+        driverCoordsList.push(latLng);
+        const effectiveStatus = getEffectiveDriverStatus(driver, nowMs);
+        const icon = createDriverLeafletIcon(driver.nome_completo, effectiveStatus);
+        const statusLabel =
+          effectiveStatus === "em_entrega"
+            ? "Em Entrega"
+            : effectiveStatus === "disponivel"
+            ? "Disponível"
+            : "Offline";
+        const statusClass =
+          effectiveStatus === "em_entrega"
+            ? "text-emerald-700"
+            : effectiveStatus === "disponivel"
+            ? "text-blue-700"
+            : "text-slate-500";
+        const fullName = `${driver.nome_completo}${driver.sobrenome ? ` ${driver.sobrenome}` : ""}`.trim();
+        const popupHtml = `
+          <div class="text-xs p-1">
+            <strong class="font-bold text-slate-900">${fullName}</strong><br/>
+            <span class="text-slate-600">Veículo: ${driver.modelo_veiculo || "Moto"} (${driver.placa_veiculo || "S/ Placa"})</span><br/>
+            <span class="${statusClass} font-semibold">Status: ${statusLabel}</span>
+          </div>
+        `;
+        const zIndexOffset = selectedDriverId === driver.id ? 1200 : effectiveStatus === "offline" ? 800 : 1000;
 
         if (currentMarkers.has(driver.id)) {
           // Atualiza suavemente a posição existente
           const marker = currentMarkers.get(driver.id)!;
           marker.setLatLng(latLng);
           marker.setIcon(icon);
+          marker.setPopupContent(popupHtml);
+          marker.setZIndexOffset(zIndexOffset);
         } else {
           // Cria novo marcador com popup
-          const marker = L.marker(latLng, { icon }).addTo(map);
+          const marker = L.marker(latLng, { icon, zIndexOffset }).addTo(map);
           marker.on("click", () => onSelectDriver(driver.id));
-          marker.bindPopup(`
-            <div class="text-xs p-1">
-              <strong class="font-bold text-slate-900">${driver.nome_completo}</strong><br/>
-              <span class="text-slate-600">Veículo: ${driver.modelo_veiculo || "Moto"} (${driver.placa_veiculo || "S/ Placa"})</span><br/>
-              <span class="text-emerald-700 font-semibold">Status: ${driver.status === "em_entrega" ? "Em Entrega" : "Disponível"}</span>
-            </div>
-          `);
+          marker.bindPopup(popupHtml);
           currentMarkers.set(driver.id, marker);
         }
       }
@@ -94,7 +129,25 @@ export function DeliveryMapLeaflet({
         currentMarkers.delete(id);
       }
     });
-  }, [drivers, onSelectDriver]);
+
+    // Enquadra todos os entregadores com posição na primeira carga (sem motorista selecionado)
+    if (!selectedDriverId && !hasFittedDriversRef.current && driverCoordsList.length > 0) {
+      hasFittedDriversRef.current = true;
+      if (driverCoordsList.length > 1) {
+        try {
+          map.fitBounds(L.latLngBounds(driverCoordsList), {
+            padding: [70, 70],
+            maxZoom: 14,
+            animate: true,
+          });
+        } catch {
+          // ignore
+        }
+      } else {
+        map.setView(driverCoordsList[0], 13);
+      }
+    }
+  }, [drivers, onSelectDriver, nowMs, selectedDriverId]);
 
   // 3. Atualização de marcadores dos clientes das O.S. ativas
   useEffect(() => {
@@ -105,23 +158,39 @@ export function DeliveryMapLeaflet({
     const activeOrderIds = new Set<string>();
 
     activeOrders.forEach((order) => {
-      if (order.destino_latitude && order.destino_longitude) {
+      const lat = Number(order.destino_latitude);
+      const lng = Number(order.destino_longitude);
+      if (
+        order.destino_latitude !== null &&
+        order.destino_latitude !== undefined &&
+        order.destino_longitude !== null &&
+        order.destino_longitude !== undefined &&
+        Number.isFinite(lat) &&
+        Number.isFinite(lng)
+      ) {
         activeOrderIds.add(order.id);
-        const latLng: L.LatLngExpression = [order.destino_latitude, order.destino_longitude];
-        const icon = createCustomerLeafletIcon(order.numero_os || "O.S.");
+        const latLng: L.LatLngExpression = [lat, lng];
+        const rawTitle = order.titulo || (order as any).numero_os || "";
+        const osLabel = cleanOsNumber(rawTitle) || rawTitle || "—";
+        const clientLabel = order.cliente || (order as any).cliente_nome || "Cliente";
+        const addressLabel = order.entrega_endereco || order.endereco_entrega || "Endereço cadastrado";
+        const icon = createCustomerLeafletIcon(osLabel);
+        const popupHtml = `
+          <div class="text-xs p-1">
+            <strong class="font-bold text-rose-700">O.S. ${osLabel}</strong><br/>
+            <span class="font-semibold text-slate-800">${clientLabel}</span><br/>
+            <span class="text-slate-600 text-[11px]">${addressLabel}</span>
+          </div>
+        `;
 
         if (currentCustMarkers.has(order.id)) {
           const marker = currentCustMarkers.get(order.id)!;
           marker.setLatLng(latLng);
+          marker.setIcon(icon);
+          marker.setPopupContent(popupHtml);
         } else {
           const marker = L.marker(latLng, { icon }).addTo(map);
-          marker.bindPopup(`
-            <div class="text-xs p-1">
-              <strong class="font-bold text-rose-700">O.S. ${order.numero_os}</strong><br/>
-              <span class="font-semibold text-slate-800">${order.cliente_nome || "Cliente"}</span><br/>
-              <span class="text-slate-600 text-[11px]">${order.entrega_endereco || "Endereço cadastrado"}</span>
-            </div>
-          `);
+          marker.bindPopup(popupHtml);
           currentCustMarkers.set(order.id, marker);
         }
       }
