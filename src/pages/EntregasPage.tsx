@@ -46,6 +46,7 @@ import {
   Filter,
   Unlink,
   Pencil,
+  CheckCircle2,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -128,6 +129,7 @@ export default function EntregasPage() {
   const [showMonitoring, setShowMonitoring] = useState(false);
   // Área 1: Gestão de Entregas abre por padrão na visão de Tabela
   const [viewMode, setViewMode] = useState<"tabela" | "rotas" | "monitoramento">("tabela");
+  const [showFinishedRoutes, setShowFinishedRoutes] = useState(false);
   const [createDemandOpen, setCreateDemandOpen] = useState(false);
   const [driverManagementOpen, setDriverManagementOpen] = useState(false);
 
@@ -327,6 +329,11 @@ export default function EntregasPage() {
   // Contagem de prioridades ativas
   const totalPrioridades = useMemo(
     () => allOrders.filter((o) => Boolean(o.rota_prioridade || o.urgente)).length,
+    [allOrders]
+  );
+
+  const totalFinalizadas = useMemo(
+    () => allOrders.filter((o) => o.status_entrega === "entregue").length,
     [allOrders]
   );
 
@@ -670,7 +677,10 @@ export default function EntregasPage() {
                 variant={viewMode === "tabela" ? "secondary" : "ghost"}
                 size="sm"
                 className="h-7 text-xs px-2.5 font-medium gap-1.5 cursor-pointer"
-                onClick={() => setViewMode("tabela")}
+                onClick={() => {
+                  setShowFinishedRoutes(false);
+                  setViewMode("tabela");
+                }}
               >
                 <Truck className="h-3.5 w-3.5" />
                 Tabela
@@ -679,7 +689,10 @@ export default function EntregasPage() {
                 variant={viewMode === "rotas" ? "secondary" : "ghost"}
                 size="sm"
                 className="h-7 text-xs px-2.5 font-medium gap-1.5 cursor-pointer"
-                onClick={() => setViewMode("rotas")}
+                onClick={() => {
+                  setShowFinishedRoutes(false);
+                  setViewMode("rotas");
+                }}
               >
                 <Layers className="h-3.5 w-3.5 text-primary" />
                 Quadro de Rotas
@@ -691,7 +704,10 @@ export default function EntregasPage() {
                   "h-7 text-xs px-2.5 font-medium gap-1.5 cursor-pointer",
                   viewMode === "monitoramento" ? "text-emerald-500 font-bold" : "text-muted-foreground"
                 )}
-                onClick={() => setViewMode("monitoramento")}
+                onClick={() => {
+                  setShowFinishedRoutes(false);
+                  setViewMode("monitoramento");
+                }}
               >
                 <Radio className="h-3.5 w-3.5 text-emerald-500 animate-pulse" />
                 Monitoramento GPS
@@ -862,6 +878,31 @@ export default function EntregasPage() {
               Prioridades primeiro ({totalPrioridades})
             </Button>
 
+            {/* 6. Menu FINALIZADAS (entregas com status 'entregue') */}
+            <Button
+              type="button"
+              variant={viewMode === "rotas" && showFinishedRoutes ? "secondary" : "outline"}
+              size="sm"
+              onClick={() => {
+                if (viewMode === "rotas" && showFinishedRoutes) {
+                  setShowFinishedRoutes(false);
+                } else {
+                  setViewMode("rotas");
+                  setShowFinishedRoutes(true);
+                }
+              }}
+              className={cn(
+                "h-8 text-xs gap-1.5 px-4 font-bold uppercase tracking-wide transition-colors cursor-pointer",
+                viewMode === "rotas" && showFinishedRoutes
+                  ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/50"
+                  : "hover:border-emerald-500/40 hover:text-emerald-400"
+              )}
+              title="Visualizar entregas finalizadas (status Entregue)"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+              FINALIZADAS ({totalFinalizadas})
+            </Button>
+
             {/* Limpar Filtros */}
             {hasActiveFilters && (
               <Button
@@ -895,6 +936,9 @@ export default function EntregasPage() {
               driverMap={driverMap}
               onRefresh={fetchOrders}
               onOpenDriverManagement={() => setDriverManagementOpen(true)}
+              showFinishedOnly={showFinishedRoutes}
+              onOpenFinished={() => setShowFinishedRoutes(true)}
+              onExitFinished={() => setShowFinishedRoutes(false)}
             />
           </div>
         ) : loading ? (

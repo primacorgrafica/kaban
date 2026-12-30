@@ -15,12 +15,20 @@ import {
   Store,
   Layers,
   ArrowRight,
+  ArrowLeft,
   Filter,
   Plus,
   RefreshCw,
   Star,
   Users,
+  CheckCircle2,
+  Eye,
+  MapPin,
+  Clock,
+  User,
 } from "lucide-react";
+import { format } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import { toast } from "sonner";
 import {
   DeliveryRouteColumn,
@@ -52,6 +60,9 @@ interface DeliveryRoutesBoardProps {
   driverMap: Map<string, string>;
   onRefresh: () => void;
   onOpenDriverManagement: () => void;
+  showFinishedOnly?: boolean;
+  onOpenFinished?: () => void;
+  onExitFinished?: () => void;
 }
 
 export function DeliveryRoutesBoard({
@@ -60,6 +71,9 @@ export function DeliveryRoutesBoard({
   driverMap,
   onRefresh,
   onOpenDriverManagement,
+  showFinishedOnly = false,
+  onOpenFinished,
+  onExitFinished,
 }: DeliveryRoutesBoardProps) {
   const [search, setSearch] = useState("");
   const [selectedRouteForPause, setSelectedRouteForPause] = useState<RotaId | null>(null);
@@ -67,25 +81,44 @@ export function DeliveryRoutesBoard({
   const [baseOrderForGrouping, setBaseOrderForGrouping] = useState<Order | null>(null);
   const [selectedDeliveredOrder, setSelectedDeliveredOrder] = useState<Order | null>(null);
 
-  // Filtra ordens ativas (não arquivadas)
+  // Filtra ordens ativas (não arquivadas) pela busca
   const activeOrders = useMemo(() => {
     if (!search.trim()) return orders;
     const q = search.toLowerCase();
-    return orders.filter(
-      (o) =>
+    return orders.filter((o) => {
+      const driverName = o.entregador_id ? driverMap.get(o.entregador_id) || "" : "";
+      return (
         o.titulo.toLowerCase().includes(q) ||
         o.cliente.toLowerCase().includes(q) ||
         o.descricao.toLowerCase().includes(q) ||
-        (o.entrega_endereco || "").toLowerCase().includes(q)
-    );
-  }, [orders, search]);
+        (o.entrega_endereco || "").toLowerCase().includes(q) ||
+        driverName.toLowerCase().includes(q)
+      );
+    });
+  }, [orders, search, driverMap]);
 
-  // Separação por rota
+  // Separa automaticamente as entregues (vão para FINALIZADAS) das pendentes/em andamento (ficam nas colunas de Rotas)
+  const routePendingOrders = useMemo(
+    () => activeOrders.filter((o) => o.status_entrega !== "entregue"),
+    [activeOrders]
+  );
+
+  const finishedOrders = useMemo(() => {
+    return activeOrders
+      .filter((o) => o.status_entrega === "entregue")
+      .sort((a, b) => {
+        const da = new Date(a.entregue_em || a.updated_at || a.created_at).getTime();
+        const db = new Date(b.entregue_em || b.updated_at || b.created_at).getTime();
+        return db - da;
+      });
+  }, [activeOrders]);
+
+  // Separação por rota (apenas O.S. ainda não entregues)
   const ordersByRoute = useMemo(() => {
     const map = new Map<RotaId, Order[]>();
     ROTAS_DISPONIVEIS.forEach((r) => map.set(r.id, []));
 
-    activeOrders.forEach((o) => {
+    routePendingOrders.forEach((o) => {
       const rId = o.rota_numero as RotaId | undefined;
       if (rId && map.has(rId)) {
         map.get(rId)!.push(o);
@@ -93,14 +126,12 @@ export function DeliveryRoutesBoard({
     });
 
     return map;
-  }, [activeOrders]);
+  }, [routePendingOrders]);
 
   // Backlog de entregas sem rota atribuída
   const unassignedOrders = useMemo(() => {
-    return activeOrders.filter(
-      (o) => !o.rota_numero && o.status_entrega !== "entregue"
-    );
-  }, [activeOrders]);
+    return routePendingOrders.filter((o) => !o.rota_numero);
+  }, [routePendingOrders]);
 
   // Manipulador de Atribuição de Rota
   const handleChangeRoute = async (orderIds: string[], newRouteId: RotaId | null) => {
@@ -249,20 +280,50 @@ export function DeliveryRoutesBoard({
             />
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1">
-              <Layers className="h-3.5 w-3.5 text-primary" />
-              <strong>{activeOrders.length}</strong> entregas ativas
-            </span>
-            <span>•</span>
-            <span className="flex items-center gap-1 text-amber-500 font-medium">
-              <Truck className="h-3.5 w-3.5" />
-              {unassignedOrders.length} sem rota
-            </span>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
+            {showFinishedOnly ? (
+              <span className="flex items-center gap-1.5 text-emerald-400 font-semibold">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                {finishedOrders.length} entrega(s) finalizada(s)
+              </span>
+            ) : (
+              <>
+                <span className="flex items-center gap-1">
+                  <Layers className="h-3.5 w-3.5 text-primary" />
+                  <strong>{routePendingOrders.length}</strong> entregas ativas
+                </span>
+                <span>•</span>
+                <span className="flex items-center gap-1 text-amber-500 font-medium">
+                  <Truck className="h-3.5 w-3.5" />
+                  {unassignedOrders.length} sem rota
+                </span>
+                <span>•</span>
+                <button
+                  type="button"
+                  onClick={() => onOpenFinished?.()}
+                  className="flex items-center gap-1 text-emerald-500 hover:text-emerald-400 font-medium cursor-pointer transition-colors"
+                  title="Abrir lista de entregas finalizadas"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {finishedOrders.length} finalizadas
+                </button>
+              </>
+            )}
           </div>
         </div>
 
         <div className="flex items-center gap-2">
+          {showFinishedOnly && onExitFinished && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 text-xs gap-1.5"
+              onClick={onExitFinished}
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Voltar às Rotas
+            </Button>
+          )}
           <Button
             size="sm"
             variant="outline"
@@ -286,7 +347,102 @@ export function DeliveryRoutesBoard({
         </div>
       </div>
 
-      {/* CONTAINER DAS COLUNAS: HORIZONTAL SCROLL */}
+      {/* VISÃO: FINALIZADAS (todas as O.S. com status_entrega = 'entregue') */}
+      {showFinishedOnly ? (
+        <div className="flex-1 overflow-y-auto rounded-2xl border border-emerald-500/30 bg-emerald-950/5 p-3">
+          {finishedOrders.length === 0 ? (
+            <div className="h-full min-h-[260px] flex flex-col items-center justify-center text-center text-muted-foreground gap-2">
+              <CheckCircle2 className="h-10 w-10 text-emerald-500/40" />
+              <p className="text-sm font-semibold text-foreground">Nenhuma entrega finalizada encontrada</p>
+              <p className="text-xs text-muted-foreground">
+                Assim que uma O.S. for marcada como <strong>Entregue</strong>, ela aparecerá automaticamente aqui.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+              {finishedOrders.map((ord) => {
+                const driverName = ord.entregador_id ? driverMap.get(ord.entregador_id) : null;
+                const finishedAt = ord.entregue_em || ord.updated_at;
+                let formattedDate = "—";
+                if (finishedAt) {
+                  try {
+                    formattedDate = format(new Date(finishedAt), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR });
+                  } catch {
+                    formattedDate = "—";
+                  }
+                }
+                return (
+                  <div
+                    key={ord.id}
+                    className="rounded-xl border border-emerald-500/30 bg-card/90 p-3 flex flex-col gap-2 shadow-2xs hover:border-emerald-500/50 transition-colors"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                        <span className="font-mono font-bold text-xs text-foreground">
+                          OS #{cleanOsNumber(ord.titulo)}
+                        </span>
+                        <Badge className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] px-1.5 py-0 font-bold">
+                          Entregue
+                        </Badge>
+                        {ord.rota_numero && (
+                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-semibold">
+                            {ord.rota_numero === "RETIRA" ? "RETIRA" : `Rota ${ord.rota_numero}`}
+                          </Badge>
+                        )}
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-2 text-[11px] gap-1 text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10 shrink-0"
+                        onClick={() => setSelectedDeliveredOrder(ord)}
+                        title="Ver comprovante e detalhes da entrega"
+                      >
+                        <Eye className="h-3 w-3" />
+                        Ver
+                      </Button>
+                    </div>
+
+                    <div className="min-w-0">
+                      <div className="font-bold text-xs text-foreground truncate" title={ord.cliente}>
+                        {ord.cliente}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground truncate" title={ord.descricao}>
+                        {ord.descricao || "—"}
+                      </div>
+                    </div>
+
+                    <div className="text-[10px] text-muted-foreground flex items-center gap-1 truncate">
+                      <MapPin className="h-3 w-3 shrink-0 text-muted-foreground/70" />
+                      <span className="truncate">
+                        {ord.entrega_endereco || ord.endereco_entrega || "Sem endereço cadastrado"}
+                      </span>
+                    </div>
+
+                    <div className="pt-2 border-t border-border/50 flex flex-col gap-1 text-[10px] text-muted-foreground">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-1 truncate">
+                          <User className="h-3 w-3 shrink-0" />
+                          Recebedor: <strong className="text-foreground">{ord.entregue_para || "—"}</strong>
+                        </span>
+                        {driverName && (
+                          <span className="truncate text-primary font-medium" title={`Entregador: ${driverName}`}>
+                            {driverName}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1 font-mono">
+                        <Clock className="h-3 w-3 shrink-0" />
+                        <span>{formattedDate}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+      /* CONTAINER DAS COLUNAS: HORIZONTAL SCROLL */
       <div className="flex-1 flex gap-3 overflow-x-auto pb-3 pt-1 scrollbar-light">
         {/* COLUNA 0: BACKLOG DE ENTREGAS SEM ROTA */}
         <div className="flex flex-col w-[280px] shrink-0 rounded-2xl border border-dashed border-amber-500/40 bg-amber-500/5">
@@ -428,6 +584,7 @@ export function DeliveryRoutesBoard({
           onViewDeliveredDetails={(order) => setSelectedDeliveredOrder(order)}
         />
       </div>
+      )}
 
       {/* MODAL DE PAUSA DE ROTA */}
       {selectedRouteForPause && (
