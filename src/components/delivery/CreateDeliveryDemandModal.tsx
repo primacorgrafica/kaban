@@ -22,7 +22,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import type { Entregador } from "@/types/delivery";
+import { ROTAS_DISPONIVEIS, type Entregador, type RotaId } from "@/types/delivery";
 import {
   PackagePlus,
   Truck,
@@ -34,6 +34,7 @@ import {
   FileText,
   Clock,
   Bike,
+  Route,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
@@ -65,7 +66,7 @@ export function CreateDeliveryDemandModal({
     const now = new Date();
     return format(now, "yyyy-MM-dd'T'HH:mm");
   });
-  const [entregadorId, setEntregadorId] = useState("none");
+  const [rotaNumero, setRotaNumero] = useState("none");
   const [ordemParada, setOrdemParada] = useState("");
   const [solicitante, setSolicitante] = useState("");
   const [observacoes, setObservacoes] = useState("");
@@ -90,7 +91,7 @@ export function CreateDeliveryDemandModal({
     setEndereco("");
     setResponsavelLocal("");
     setDataLimite(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
-    setEntregadorId("none");
+    setRotaNumero("none");
     setOrdemParada("");
     setObservacoes("");
     setUrgente(false);
@@ -121,7 +122,8 @@ export function CreateDeliveryDemandModal({
       const autoCode = `${isColeta ? "COL" : "ENT"}-${format(new Date(), "ddHHmm")}`;
       const finalTitulo = titulo.trim() || autoCode;
 
-      const hasDriver = entregadorId && entregadorId !== "none";
+      const hasRoute = Boolean(rotaNumero && rotaNumero !== "none");
+      const paradaNum = hasRoute && ordemParada.trim() ? Number(ordemParada) : null;
 
       const payload: any = {
         titulo: finalTitulo,
@@ -138,9 +140,11 @@ export function CreateDeliveryDemandModal({
         entrega_para: responsavelLocal.trim() || null,
         destinatario: responsavelLocal.trim() || null,
         entrega_data_limite: dataLimite ? new Date(dataLimite).toISOString() : null,
-        entregador_id: hasDriver ? entregadorId : null,
-        status_entrega: hasDriver ? "atribuido" : "pendente",
-        ordem_parada: hasDriver && ordemParada.trim() ? Number(ordemParada) : null,
+        rota_numero: hasRoute ? (rotaNumero as RotaId) : null,
+        rota_sequencia: paradaNum,
+        entregador_id: null,
+        status_entrega: "pendente",
+        ordem_parada: paradaNum,
         vendedor: solicitante.trim() || user?.user_metadata?.nome || user?.email?.split("@")[0] || null,
         urgente,
         criado_por: user?.id || null,
@@ -342,30 +346,27 @@ export function CreateDeliveryDemandModal({
             </div>
           </div>
 
-          {/* ATRIBUIR ENTREGADOR (MOTOBOY) E ORDEM DA PARADA */}
+          {/* ATRIBUIR À ROTA E ORDEM DA PARADA */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-muted/20 p-2.5 rounded-lg border border-border/50">
             <div className="space-y-1.5 sm:col-span-2">
               <Label className="text-xs font-semibold flex items-center gap-1.5">
-                <Bike className="h-3.5 w-3.5 text-primary" />
-                Atribuir Entregador (Motoboy)
+                <Route className="h-3.5 w-3.5 text-primary" />
+                Atribuir à Rota
               </Label>
-              <Select value={entregadorId} onValueChange={setEntregadorId}>
+              <Select value={rotaNumero} onValueChange={setRotaNumero}>
                 <SelectTrigger className="h-8 text-xs bg-background">
-                  <SelectValue placeholder="Selecione um entregador..." />
+                  <SelectValue placeholder="Selecione uma rota..." />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">
-                    <span className="text-muted-foreground">Nenhum (Deixar na fila pendente)</span>
+                    <span className="text-muted-foreground">Nenhuma (Deixar sem rota / backlog)</span>
                   </SelectItem>
-                  {entregadores
-                    .filter((d) => d.ativo && d.user_id)
-                    .map((d) => (
-                      <SelectItem key={d.id} value={d.user_id || d.id}>
-                        <span className="flex items-center gap-2">
-                          {d.nome_completo}{d.sobrenome ? ` ${d.sobrenome}` : ""}
-                        </span>
-                      </SelectItem>
-                    ))}
+                  {ROTAS_DISPONIVEIS.map((r) => (
+                    <SelectItem key={r.id} value={r.id}>
+                      {r.isRetira ? "🏬 " : "🚚 "}
+                      {r.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -380,7 +381,7 @@ export function CreateDeliveryDemandModal({
                 min="1"
                 value={ordemParada}
                 onChange={(e) => setOrdemParada(e.target.value)}
-                disabled={entregadorId === "none"}
+                disabled={rotaNumero === "none"}
                 className="h-8 text-xs"
               />
             </div>
